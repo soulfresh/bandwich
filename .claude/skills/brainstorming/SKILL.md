@@ -185,6 +185,9 @@ For each missing or unclear protected item:
 - **Learning objective:** ...
 - **Challenge:** ...
 - **Evidence of success:** ...
+- **Start here:** a rule file or checklist from the postgres-review
+  library (`.claude/skills/postgres-review/references/...`) and the
+  matching PostgreSQL manual topic
 ```
 
 If the protected half contains any *missing* or *unclear* item, the spec is

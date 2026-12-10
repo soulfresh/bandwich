@@ -350,6 +350,7 @@ or storage capability that does not yet exist.
 | Situation | Skill |
 | --- | --- |
 | A task could touch schema, SQL, RLS, migrations, storage rules, or database tests | `db-boundary` |
+| Reviewing my database work, or asking what Postgres best practices I'm missing | `postgres-review` (names the rule and failure; no fix unless I ask) |
 | Starting a new feature or changing behavior | `brainstorming`, then `writing-plans` only once every database dependency exists |
 | Implementing any non-database code | `test-driven-development` |
 | Executing a written plan | `subagent-driven-development` (preferred) or `executing-plans` |

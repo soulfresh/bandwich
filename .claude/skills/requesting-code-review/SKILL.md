@@ -55,6 +55,17 @@ ownership rules.
 - Note Minor issues for later
 - Push back if the reviewer is wrong (with reasoning)
 
+## Reviewing the Human's Database Work
+
+The template above is for AI-authored changes, where any protected change is
+a violation. When the human asks for a review of database work *they* wrote,
+or explicitly delegated protected work for a branch, the boundary check is
+replaced by a best-practices review: use the
+[postgres-review](../postgres-review/SKILL.md) skill in the main session,
+or hand a reviewer subagent that skill's path plus the specific rule files
+that apply. The reviewer names rules and failures and does not supply fixes
+unless the human has asked for them.
+
 ## Common Rationalizations
 
 | Excuse | Reality |

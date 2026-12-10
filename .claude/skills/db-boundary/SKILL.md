@@ -114,7 +114,18 @@ Rules for this output:
 When the inventory surfaces a protected gap, that is also the moment to
 raise it as a learning opportunity, following the project CLAUDE.md format:
 opportunity, learning objective, challenge, evidence of success. Keep it
-brief and attached to the halt output, not a separate lecture.
+brief and attached to the halt output, not a separate lecture. Anchor it to
+a specific rule or checklist from the
+[postgres-review](../postgres-review/SKILL.md) library so the human has
+something concrete to read.
+
+## Reviewing Human-Owned Work
+
+When the human asks for a review of database work they wrote, or asks what
+best practices they might be missing, use the postgres-review skill. It
+applies the same ownership rule from the other direction: name the rule and
+the failure, point to the source, leave the fix to the human unless they ask
+for it.
 
 ## For Subagents
 
