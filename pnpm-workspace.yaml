@@ -23,6 +23,3 @@ allowBuilds:
   esbuild: true
   "@firebase/util": false
   protobufjs: false
-
-minimumReleaseAgeExclude:
-  - hono@5.0.1
