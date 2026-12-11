@@ -64,6 +64,8 @@ boundaries in `CLAUDE.md` take precedence over anything here.
   `export { default } from '@/screens/<name>';`. Screens, their tests, and
   everything else live under `src/`. Never put a `.test` file in `app/`.
 - `@/*` maps to `src/*` for the app only. Shared packages must not use it.
+- `tsconfig.json` lists `expo/types` in `types` so CSS imports and Expo globals
+  typecheck in CI, where the git-ignored `expo-env.d.ts` is never generated.
 - Styling is NativeWind 4 with Tailwind 3 classes. Theme tokens come from
   `global.css`; the Tailwind content globs include `packages/ui/src`.
 - Install Expo-managed packages with `npx expo install <pkg>` so versions match
