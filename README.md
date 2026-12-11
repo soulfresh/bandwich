@@ -20,9 +20,10 @@ Band management app. Monorepo managed with pnpm and Turborepo.
 
 ## Commands
 
-    pnpm dev          # all dev servers
+    pnpm dev:mobile   # Expo dev server (interactive)
+    pnpm dev:api      # api-client watcher + API server, one terminal, Ctrl-C stops both
+    pnpm dev:storybook
     pnpm lint
     pnpm typecheck
     pnpm test
-    pnpm storybook
     docker compose up -d
