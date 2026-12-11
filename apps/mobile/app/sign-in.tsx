@@ -1,11 +1,21 @@
-import { Text, View } from 'react-native';
+import { useCallback, useState } from 'react';
+import { SignIn } from '@bandwich/ui';
+import { getIdToken } from '@/auth';
 
 export default function SignInScreen() {
-  return (
-    <View className="flex-1 items-center justify-center bg-background">
-      <Text testID="sign-in-placeholder" className="text-foreground">
-        Sign in
-      </Text>
-    </View>
-  );
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | undefined>();
+
+  const notYet = useCallback(async (provider: 'google' | 'apple') => {
+    setLoading(true);
+    setError(undefined);
+    try {
+      const token = await getIdToken();
+      console.log(`[sign-in] ${provider} pressed; token=${token}`);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  return <SignIn onGoogle={() => void notYet('google')} onApple={() => void notYet('apple')} loading={loading} error={error} />;
 }
