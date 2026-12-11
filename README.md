@@ -1,0 +1,28 @@
+# Bandwich
+
+Band management app. Monorepo managed with pnpm and Turborepo.
+
+- `apps/mobile` – Expo app (iOS, Android, static web)
+- `apps/api` – Hono API on Node
+- `packages/ui` – shared React Native components and Storybook
+- `packages/api-client` – Zod schemas and typed API client
+- `packages/db` – database layer (human-owned, see CLAUDE.md)
+- `packages/config-*` – shared TypeScript, ESLint, and Jest configuration
+
+## Setup
+
+    nvm use
+    npm install -g pnpm@12
+    pnpm install
+    cp .env.example .env            # set POSTGRES_IMAGE_TAG
+    cp apps/api/.env.example apps/api/.env
+    cp apps/mobile/.env.example apps/mobile/.env
+
+## Commands
+
+    pnpm dev          # all dev servers
+    pnpm lint
+    pnpm typecheck
+    pnpm test
+    pnpm storybook
+    docker compose up -d
