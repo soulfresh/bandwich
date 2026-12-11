@@ -1,0 +1,5 @@
+{
+  "extends": "@bandwich/config-typescript/react-native.json",
+  "compilerOptions": { "types": ["jest"], "paths": { "@/*": ["./src/*"] } },
+  "include": ["src", ".storybook", "nativewind-env.d.ts"]
+}
