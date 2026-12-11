@@ -1,0 +1,19 @@
+services:
+  postgres:
+    image: postgres:${POSTGRES_IMAGE_TAG:?set POSTGRES_IMAGE_TAG in .env (see docs/decisions/0001-hosting-platform.md)}
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-bandwich}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-bandwich}
+      POSTGRES_DB: ${POSTGRES_DB:-bandwich}
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-bandwich} -d ${POSTGRES_DB:-bandwich}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  postgres-data:
