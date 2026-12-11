@@ -9,14 +9,19 @@ export function createApp(): OpenAPIHono {
     defaultHook: (result, c) => {
       if (!result.success) {
         const first = result.error.issues[0];
-        const detail = first ? `${first.path.join('.') || 'body'}: ${first.message}` : 'Invalid request';
+        const detail = first
+          ? `${first.path.join('.') || 'body'}: ${first.message}`
+          : 'Invalid request';
         return c.json(envelope('bad_request', detail), 400);
       }
       return undefined;
     },
   });
 
-  const origins = (process.env['CORS_ORIGINS'] ?? '').split(',').map((s) => s.trim()).filter(Boolean);
+  const origins = (process.env['CORS_ORIGINS'] ?? '')
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean);
   app.use('*', cors({ origin: origins.length ? origins : '*' }));
 
   app.onError(onError);

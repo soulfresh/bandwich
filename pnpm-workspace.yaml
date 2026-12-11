@@ -18,8 +18,8 @@ catalog:
   zod: ^4.6.7
 
 allowBuilds:
-  "@parcel/watcher": true
-  "@swc/core": true
+  '@parcel/watcher': true
+  '@swc/core': true
   esbuild: true
-  "@firebase/util": false
+  '@firebase/util': false
   protobufjs: false

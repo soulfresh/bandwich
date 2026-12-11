@@ -17,5 +17,12 @@ export default function SignInScreen() {
     }
   }, []);
 
-  return <SignIn onGoogle={() => void notYet('google')} onApple={() => void notYet('apple')} loading={loading} error={error} />;
+  return (
+    <SignIn
+      onGoogle={() => void notYet('google')}
+      onApple={() => void notYet('apple')}
+      loading={loading}
+      error={error}
+    />
+  );
 }

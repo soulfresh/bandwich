@@ -4,7 +4,11 @@ import type { ErrorEnvelope } from '@bandwich/api-client';
 
 export class ApiHttpError extends HTTPException {
   readonly code: string;
-  constructor(status: 400 | 401 | 403 | 404 | 409 | 415 | 422 | 500 | 501, code: string, message: string) {
+  constructor(
+    status: 400 | 401 | 403 | 404 | 409 | 415 | 422 | 500 | 501,
+    code: string,
+    message: string,
+  ) {
     super(status, { message });
     this.code = code;
   }

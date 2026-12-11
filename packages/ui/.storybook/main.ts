@@ -11,7 +11,10 @@ export default defineMain({
         jsxRuntime: 'automatic',
         jsxImportSource: 'nativewind',
         babel: {
-          plugins: ['@babel/plugin-proposal-export-namespace-from', 'react-native-reanimated/plugin'],
+          plugins: [
+            '@babel/plugin-proposal-export-namespace-from',
+            'react-native-reanimated/plugin',
+          ],
           presets: [],
         },
       },

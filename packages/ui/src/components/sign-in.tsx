@@ -29,7 +29,9 @@ export function SignIn({ onGoogle, onApple, loading = false, error }: SignInProp
         </Button>
       </View>
 
-      {loading ? <ActivityIndicator testID="sign-in-spinner" accessibilityLabel="Signing in" /> : null}
+      {loading ? (
+        <ActivityIndicator testID="sign-in-spinner" accessibilityLabel="Signing in" />
+      ) : null}
       {error ? (
         <Text accessibilityRole="alert" className="text-destructive">
           {error}

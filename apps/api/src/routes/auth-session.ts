@@ -9,15 +9,26 @@ import { ApiHttpError } from '../errors.js';
 const route = createRoute({
   method: 'post',
   path: '/auth/session',
-  request: { body: { content: { 'application/json': { schema: AuthSessionRequestSchema } }, required: true } },
+  request: {
+    body: { content: { 'application/json': { schema: AuthSessionRequestSchema } }, required: true },
+  },
   responses: {
     200: {
       description: 'Verified caller identity',
       content: { 'application/json': { schema: AuthSessionResponseSchema } },
     },
-    400: { description: 'Malformed body', content: { 'application/json': { schema: ErrorEnvelopeSchema } } },
-    401: { description: 'Invalid token', content: { 'application/json': { schema: ErrorEnvelopeSchema } } },
-    501: { description: 'Not implemented yet', content: { 'application/json': { schema: ErrorEnvelopeSchema } } },
+    400: {
+      description: 'Malformed body',
+      content: { 'application/json': { schema: ErrorEnvelopeSchema } },
+    },
+    401: {
+      description: 'Invalid token',
+      content: { 'application/json': { schema: ErrorEnvelopeSchema } },
+    },
+    501: {
+      description: 'Not implemented yet',
+      content: { 'application/json': { schema: ErrorEnvelopeSchema } },
+    },
   },
 });
 

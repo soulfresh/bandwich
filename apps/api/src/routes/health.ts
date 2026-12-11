@@ -5,7 +5,10 @@ const route = createRoute({
   method: 'get',
   path: '/health',
   responses: {
-    200: { description: 'Service is up', content: { 'application/json': { schema: HealthResponseSchema } } },
+    200: {
+      description: 'Service is up',
+      content: { 'application/json': { schema: HealthResponseSchema } },
+    },
   },
 });
 
