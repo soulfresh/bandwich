@@ -3,7 +3,7 @@ import {
   AuthSessionResponseSchema,
   ErrorEnvelopeSchema,
   HealthResponseSchema,
-} from '../schemas.js';
+} from './schemas.js';
 
 describe('schemas', () => {
   test('HealthResponse accepts { status: "ok" } only', () => {

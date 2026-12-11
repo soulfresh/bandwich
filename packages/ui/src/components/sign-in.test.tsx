@@ -1,5 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
-import { SignIn } from '../components/sign-in';
+import { SignIn } from './sign-in';
 
 describe('SignIn', () => {
   test('renders both provider buttons and fires callbacks', async () => {

@@ -1,4 +1,4 @@
-import { createApp } from '../app.js';
+import { createApp } from './app.js';
 
 function post(body: unknown) {
   return createApp().request('/auth/session', {

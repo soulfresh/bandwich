@@ -1,4 +1,4 @@
-import { createApp } from '../app.js';
+import { createApp } from './app.js';
 
 describe('GET /health', () => {
   test('returns { status: "ok" }', async () => {

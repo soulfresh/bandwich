@@ -1,5 +1,5 @@
 import { fireEvent, renderRouter, screen } from 'expo-router/testing-library';
-import SignInScreen from '../../app/sign-in';
+import SignInScreen from './sign-in';
 
 test('the sign-in route mounts the shared SignIn component', async () => {
   await renderRouter({ 'sign-in': SignInScreen }, { initialUrl: '/sign-in' });

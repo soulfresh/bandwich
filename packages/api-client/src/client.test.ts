@@ -1,5 +1,5 @@
-import { ApiError } from '../errors.js';
-import { createApiClient } from '../client.js';
+import { ApiError } from './errors.js';
+import { createApiClient } from './client.js';
 
 function fakeFetch(status: number, body: unknown): typeof fetch {
   return async () =>
