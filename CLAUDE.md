@@ -335,6 +335,19 @@ The goal is to produce a useful band management application while developing the
 judgment and hands-on experience necessary to confidently design, review,
 secure, migrate, and operate a PostgreSQL-backed production system.
 
+## Project Conventions
+
+Repository layout, tooling, testing, and per-package conventions that are
+not derivable from the code are recorded in `docs/conventions.md` and loaded
+here:
+
+@docs/conventions.md
+
+Package-specific notes live in a `CLAUDE.md` inside that package (for
+example `apps/mobile/CLAUDE.md`), which Claude Code loads when working in
+that directory. Do not add `AGENTS.md` files; they are ignored wherever a
+`CLAUDE.md` exists and contradict it where one does not.
+
 ## Project Skills and Development Workflow
 
 Project-local skills in `.claude/skills/` implement the development

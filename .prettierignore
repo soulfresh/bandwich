@@ -1,0 +1,12 @@
+node_modules
+dist
+build
+coverage
+.turbo
+.expo
+storybook-static
+pnpm-lock.yaml
+.claude/
+docs/
+CLAUDE.md
+TODO.md

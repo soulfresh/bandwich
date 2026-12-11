@@ -1,2 +1,16 @@
+node_modules/
+dist/
+build/
+coverage/
+.turbo/
+.expo/
+expo-env.d.ts
+web-build/
+storybook-static/
+*.log
+.DS_Store
+.env
+.env.*
+!.env.example
 # plan-execution scratch (ledgers, briefs, reports, review packages)
 .sdd/

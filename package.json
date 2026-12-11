@@ -1,0 +1,29 @@
+{
+  "name": "bandwich",
+  "private": true,
+  "packageManager": "pnpm@12.29.0",
+  "engines": {
+    "node": ">=26"
+  },
+  "scripts": {
+    "dev:mobile": "pnpm --filter @bandwich/mobile dev",
+    "dev:api": "pnpm --filter @bandwich/api-client build && concurrently -k -n client,api -c blue,green \"pnpm --filter @bandwich/api-client dev\" \"pnpm --filter @bandwich/api dev\"",
+    "dev:storybook": "pnpm --filter @bandwich/ui storybook",
+    "build": "turbo run build",
+    "lint": "turbo run lint",
+    "typecheck": "turbo run typecheck",
+    "test": "turbo run test",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "prepare": "husky"
+  },
+  "devDependencies": {
+    "@bandwich/config-eslint": "workspace:*",
+    "concurrently": "^10.1.0",
+    "eslint": "catalog:",
+    "husky": "^9.1.7",
+    "lint-staged": "^17.7.0",
+    "prettier": "catalog:",
+    "turbo": "^2.11.14"
+  }
+}

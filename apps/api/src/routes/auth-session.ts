@@ -1,0 +1,40 @@
+import { createRoute, type OpenAPIHono } from '@hono/zod-openapi';
+import {
+  AuthSessionRequestSchema,
+  AuthSessionResponseSchema,
+  ErrorEnvelopeSchema,
+} from '@bandwich/api-client';
+import { ApiHttpError } from '../errors.js';
+
+const route = createRoute({
+  method: 'post',
+  path: '/auth/session',
+  request: {
+    body: { content: { 'application/json': { schema: AuthSessionRequestSchema } }, required: true },
+  },
+  responses: {
+    200: {
+      description: 'Verified caller identity',
+      content: { 'application/json': { schema: AuthSessionResponseSchema } },
+    },
+    400: {
+      description: 'Malformed body',
+      content: { 'application/json': { schema: ErrorEnvelopeSchema } },
+    },
+    401: {
+      description: 'Invalid token',
+      content: { 'application/json': { schema: ErrorEnvelopeSchema } },
+    },
+    501: {
+      description: 'Not implemented yet',
+      content: { 'application/json': { schema: ErrorEnvelopeSchema } },
+    },
+  },
+});
+
+export function registerAuthSession(app: OpenAPIHono): void {
+  app.openapi(route, (_c) => {
+    // Scaffold: token verification is wired in src/firebase.ts but not called yet.
+    throw new ApiHttpError(501, 'not_implemented', 'Session creation is not implemented yet');
+  });
+}

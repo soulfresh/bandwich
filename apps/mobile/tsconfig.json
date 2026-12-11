@@ -1,0 +1,10 @@
+{
+  "extends": ["expo/tsconfig.base", "@bandwich/config-typescript/react-native.json"],
+  "compilerOptions": {
+    "strict": true,
+    "types": ["jest", "expo/types"],
+    "paths": { "@/*": ["./src/*"] }
+  },
+  "include": ["**/*.ts", "**/*.tsx", ".expo/types/**/*.ts", "expo-env.d.ts", "nativewind-env.d.ts"],
+  "exclude": ["node_modules", "dist"]
+}
