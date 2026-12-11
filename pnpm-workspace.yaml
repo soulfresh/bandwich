@@ -20,3 +20,9 @@ catalog:
 allowBuilds:
   "@parcel/watcher": true
   "@swc/core": true
+  esbuild: true
+  "@firebase/util": false
+  protobufjs: false
+
+minimumReleaseAgeExclude:
+  - hono@5.0.1

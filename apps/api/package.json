@@ -1,0 +1,33 @@
+{
+  "name": "@bandwich/api",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch --env-file-if-exists=.env src/index.ts",
+    "build": "tsc -p tsconfig.build.json",
+    "start": "node dist/index.js",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "lint": "eslint .",
+    "test": "jest"
+  },
+  "dependencies": {
+    "@bandwich/api-client": "workspace:*",
+    "@hono/node-server": "^2.1.11",
+    "@hono/zod-openapi": "^1.6.4",
+    "firebase-admin": "^14.6.0",
+    "hono": "^5.0.1",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@bandwich/config-eslint": "workspace:*",
+    "@bandwich/config-jest": "workspace:*",
+    "@bandwich/config-typescript": "workspace:*",
+    "@types/jest": "catalog:",
+    "@types/node": "^26.1.1",
+    "eslint": "catalog:",
+    "jest": "catalog:",
+    "tsx": "^4.23.0",
+    "typescript": "catalog:"
+  }
+}
