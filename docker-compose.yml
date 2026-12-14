@@ -1,6 +1,6 @@
 services:
   postgres:
-    image: postgres:${POSTGRES_IMAGE_TAG:?set POSTGRES_IMAGE_TAG in .env (see docs/decisions/0001-hosting-platform.md)}
+    image: postgres:18
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-bandwich}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-bandwich}

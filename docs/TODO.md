@@ -21,7 +21,7 @@
       - GH Actions? Firebase?
       - EAS Build & Updates
   - E2E testing
-      - Skip
+      - No E2E testing
 - API design (human-owned)
   - API style (REST, RPC, tRPC) and request/response contract
   - authorization enforcement point and how caller identity reaches PostgreSQL
@@ -36,15 +36,9 @@
   - DB?
 - mock DB data (human-owned)
   - deterministic fixtures for tests vs volume for performance experiments
-  - ???
-- generators
-  - component templates from Apt Snap (note the source path)
-  - API route/handler templates?
-- update CLAUDE with project description
 - environments: dev (local Docker), staging, production; preview channels
 - determine how DB is developed and deployed (hosting decided in ADR 0001)
 - determine DB testing tools and test boundary for RLS coverage (human-owned)
-- scaffold project (after API style, access layer, and web prototype are settled)
 
 
 - DB migrations

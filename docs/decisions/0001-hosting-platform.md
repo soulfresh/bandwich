@@ -44,8 +44,26 @@ operate as much of PostgreSQL as a managed service allows.
 - Operations topics the managed service hides (WAL files on disk, host-level
   tuning, manual base backups) are practiced on the local Docker instance.
 
+## Decisons Made
+
+- expand/contract migrations
+  - migrate to add the new structure
+  - deploy code writing to new and old structures
+  - migration to populate the new structure
+  - deploy code reading from the new structure
+  - migrate to remove the old structure
+- forward only migrations
+- take a backup before migrations run as part of the deploy
+    - rollback means applying the backup (make an easy way to do this)
+- migrations applied as a separate step in the deploy (ie. not on app start)
+- application code deployed after migrations run in the deploy
+
 ## Open decisions (human-owned)
 
-Region, PostgreSQL major version, backup window and retention, PITR on/off,
-connection method from App Hosting, pooling strategy, database role layout
-for the application versus migrations, and the local Docker setup.
+- Region
+- backup window and retention
+- PITR on/off,
+- connection method from App Hosting
+- pooling strategy
+- database role layout for the application versus migrations
+- local Docker setup

@@ -122,9 +122,11 @@ boundaries in `CLAUDE.md` take precedence over anything here.
   empty value or a safe local default. Real `.env` files are git-ignored.
 - `apps/api/.env`: `PORT`, `CORS_ORIGINS`, `GOOGLE_APPLICATION_CREDENTIALS`,
   `FIREBASE_PROJECT_ID`. The server starts without Firebase credentials.
-- Root `.env`: `POSTGRES_IMAGE_TAG` and the local container bootstrap
-  values. The PostgreSQL major version is a human decision; the compose file
-  refuses to start until it is set.
+- Root `.env`: optional overrides for the local container's user, password,
+  database name, and host port. Every value has a default, so the file is not
+  required. The PostgreSQL major version is pinned in `docker-compose.yml`
+  (`postgres:18`, floating minor) to match Cloud SQL; it is a project
+  decision, not an environment one.
 
 ## Formatting, linting, hooks, CI
 
