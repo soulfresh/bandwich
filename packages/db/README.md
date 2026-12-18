@@ -63,10 +63,15 @@ Tests run against a throwaway PostgreSQL, never the dev container.
 `scripts/test.sh` starts `docker-compose.test.yml` under its own Compose
 project (`bandwich-test`) on an empty tmpfs data directory, so `initdb` and
 the role bootstrap run from scratch on every run and a broken `init.sql`
-fails the suite (the container logs are printed). It then creates the
-`pgtap` extension, loads `tests/_prelude.sql` and the test files with psql,
-runs `pg_prove --runtests` once, and tears the project down whether or not
-the tests passed. A run costs about two seconds on top of the tests.
+fails the suite (the container logs are printed). It then applies
+`migrations/` with dbmate, connecting as `migrator` switched to `owner`
+exactly as production will, so a failing migration fails the suite and every
+migrated object is owned by `owner`. The migrations are mounted read-only
+and the schema dump is disabled, so a test run never rewrites `schema.sql`.
+Finally it creates the `pgtap` extension, loads `tests/_prelude.sql` and the
+test files with psql, runs `pg_prove --runtests` once, and tears the project
+down whether or not the tests passed. A run costs about two seconds on top
+of the tests.
 
 The test container is built from `docker/Dockerfile`: stock `postgres:18`
 plus the `postgresql-18-pgtap` and `pg_prove` packages from the PGDG

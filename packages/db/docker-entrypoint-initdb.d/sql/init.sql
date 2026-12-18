@@ -33,6 +33,9 @@ GRANT SELECT ON ALL SEQUENCES IN SCHEMA public TO readonly;
 
 -- owner only grants
 GRANT CREATE ON SCHEMA public TO owner;
+-- allow the owner to install trusted extensions (ex citext)
+-- and create schemas
+GRANT CREATE ON DATABASE :"postgres_db" TO owner;
 GRANT ALL ON ALL TABLES IN SCHEMA public TO owner;
 GRANT ALL ON ALL SEQUENCES IN SCHEMA public TO owner;
 

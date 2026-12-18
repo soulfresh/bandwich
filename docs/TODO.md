@@ -54,7 +54,18 @@ Decisions worth keeping go in `docs/decisions/`.
     supplied ids can be added later without a schema change.
   - first name: string nullable
   - last name: string nullable
-  - email: string non-null unique key lowercased
+  - email: `citext`, non-null, unique, stored lowercase (2026-12-18).
+    `citext` makes every comparison case-insensitive at the column, so no
+    caller (human or AI-generated) has to remember to `lower()` a lookup; a
+    `BEFORE INSERT OR UPDATE` trigger canonicalises the stored value so
+    reads, exports and external systems see one form. Rejected: plain
+    `text` + trigger (read side depends on every query remembering), a
+    nondeterministic ICU collation (no extension and plain `text` for
+    Kanel, but an unfamiliar object with ICU version tracking; revisit if
+    `citext` becomes a problem). Costs accepted: an extension to install
+    (`owner` lacks CREATE on the database, so decide bootstrap vs grant),
+    an ownership-sweep exclusion for extension-owned objects, a custom type
+    for Kanel. `citext` is on the Cloud SQL allowlist.
   - auth_id: string unique nullable (null = invited)
   - setting `auth_id` for invited users should use an `auth_id IS NULL`
     condition along with Read Committed isolation level.
@@ -143,6 +154,23 @@ Decisions worth keeping go in `docs/decisions/`.
   authentication method differs: passwords locally, IAM as the candidate on
   Cloud SQL. Nobody runs IAM locally; the Auth Proxy with personal Google
   credentials is how a laptop reaches stage.
+- [x] Extensions are installed by migrations (2026-12-18). `owner` gets
+  CREATE on the database, which permits creating schemas and installing
+  trusted extensions and nothing else. `citext` (and `moddatetime`, if ever
+  used) are trusted. Why: extension lifecycle then lives in migration history,
+  `schema.sql` and `migrations/` agree, and a fresh database is reproducible
+  from `init.sql` plus `migrations/` alone. Rejected: installing from the
+  run-once bootstrap as superuser, which hides the dependency from
+  `schema.sql` and forces the forward-only-roles mechanism the first time a
+  second extension is needed. Facts: a trusted extension's objects are owned
+  by the bootstrap superuser regardless of who installs it, so the right
+  assertion is that `pg_extension` lists it, not who owns its functions.
+  Assumption to verify on the first staging instance: Cloud SQL lets a role
+  with CREATE on the database install a trusted, allowlisted extension
+  without `cloudsqlsuperuser`. If not, fall back to the bootstrap option.
+  Tests to write first: `application`, `write`, `readonly` cannot
+  `CREATE EXTENSION`; `owner` can; after migrations `pg_extension` lists
+  `citext`. Not installed yet; failing tests come first.
 - [ ] Least-privilege leftovers, decided to leave for now and assert in tests:
   PUBLIC keeps USAGE on the `public` schema (`=U` in `\dn+`); PUBLIC keeps
   CONNECT on the `postgres` and `template1` databases (tools such as `dbmate

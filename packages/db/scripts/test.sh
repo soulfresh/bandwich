@@ -9,13 +9,16 @@
 #   1. starts docker-compose.test.yml under its own Compose project, on an
 #      empty tmpfs data directory, so initdb and the role bootstrap run from
 #      scratch and a broken init.sql fails the suite;
-#   2. creates the pgtap extension, loads tests/_prelude.sql, then loads the
+#   2. applies packages/db/migrations with dbmate, connecting as migrator
+#      switched to owner, the same way production will. A migration that
+#      fails fails the suite;
+#   3. creates the pgtap extension, loads tests/_prelude.sql, then loads the
 #      test files, all as the compose superuser. Test files only define
 #      test_* functions; the prelude defines what every test shares;
-#   3. runs `pg_prove --runtests`, which calls pgTAP's runtests() once over
+#   4. runs `pg_prove --runtests`, which calls pgTAP's runtests() once over
 #      every loaded function, connecting as $PGTAP_USER (default: the compose
 #      superuser);
-#   4. tears the project down, even if the tests failed.
+#   5. tears the project down, even if the tests failed.
 #
 # Nothing is wrapped in a transaction: the database is destroyed after the
 # run, and runtests() rolls each test back in its own subtransaction.
@@ -58,12 +61,18 @@ cleanup() {
 trap cleanup EXIT
 
 started=$(date +%s)
-if ! "${COMPOSE[@]}" up -d --wait --quiet-pull; then
+if ! "${COMPOSE[@]}" up -d --wait --quiet-pull postgres; then
   echo "test database failed to start; container logs follow" >&2
   "${COMPOSE[@]}" logs --no-log-prefix postgres >&2
   exit 1
 fi
 echo "test database ready in $(( $(date +%s) - started ))s" >&2
+
+# Migrations run before pgtap is installed, so the only objects they can see
+# are the ones the bootstrap created. `migrate` rather than `up`: the
+# database already exists, and the service disables the schema dump.
+echo "applying migrations" >&2
+"${COMPOSE[@]}" run --rm --quiet-pull dbmate migrate >&2
 
 psql_super() {
   "${COMPOSE[@]}" exec -T postgres \
