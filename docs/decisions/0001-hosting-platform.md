@@ -44,8 +44,28 @@ operate as much of PostgreSQL as a managed service allows.
 - Operations topics the managed service hides (WAL files on disk, host-level
   tuning, manual base backups) are practiced on the local Docker instance.
 
+## Decisons Made
+
+- PostgreSQL 18 (2026-12-11). It is the default major on Cloud SQL, and
+  every candidate tool (dbmate, kanel, squawk, PGTyped) works over the wire
+  protocol or system catalogs, so the major does not constrain them. The
+  local image is `postgres:18` with a floating minor, mirroring Cloud SQL's
+  policy of adopting new minors within 30 days; a pinned minor would drift
+  behind production within weeks. Minor releases carry only bug and security
+  fixes, so a local 18.7 against a Cloud SQL 18.6 is not a compatibility
+  concern.
+- expand/contract migrations
+- forward only migrations
+- take a backup before migrations run as part of the deploy
+    - rollback means applying the backup (make an easy way to do this)
+- migrations applied as a separate step in the deploy (ie. not on app start)
+- application code deployed after migrations run in the deploy
+
 ## Open decisions (human-owned)
 
-Region, PostgreSQL major version, backup window and retention, PITR on/off,
-connection method from App Hosting, pooling strategy, database role layout
-for the application versus migrations, and the local Docker setup.
+- Region
+- backup window and retention
+- PITR on/off,
+- connection method from App Hosting
+- pooling strategy
+- database role bootstrap on Cloud SQL (layout decided in ADR 0002)

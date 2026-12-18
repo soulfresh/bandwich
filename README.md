@@ -14,7 +14,7 @@ Band management app. Monorepo managed with pnpm and Turborepo.
     nvm use
     corepack enable                 # pnpm 12 is selected from packageManager (alternative: npm install -g pnpm@12, fails with EEXIST if pnpm is a corepack shim)
     pnpm install
-    cp .env.example .env            # set POSTGRES_IMAGE_TAG
+    cp .env.example .env            # optional: local Postgres credentials and port
     cp apps/api/.env.example apps/api/.env
     cp apps/mobile/.env.example apps/mobile/.env
 

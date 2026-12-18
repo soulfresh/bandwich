@@ -14,3 +14,6 @@ storybook-static/
 !.env.example
 # plan-execution scratch (ledgers, briefs, reports, review packages)
 .sdd/
+
+# Personal Claude Code instructions
+CLAUDE.local.md
