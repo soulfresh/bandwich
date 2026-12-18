@@ -5,7 +5,7 @@ import { registerTest } from './commands/test.ts';
 export function createProgram(repoRoot: string): Command {
   const program = new Command()
     .name('bw')
-    .description('Bandwich project CLI: the common tasks, in one discoverable place.')
+    .description('Bandwich project CLI: grab a bite!')
     .showHelpAfterError()
     // Commander strips these when stdout is not a colour terminal.
     .configureHelp({
