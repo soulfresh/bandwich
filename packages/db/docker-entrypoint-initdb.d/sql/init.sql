@@ -35,7 +35,7 @@ GRANT CONNECT ON DATABASE :"postgres_db" TO migrator;
 -- Grants for all roles
 GRANT USAGE ON SCHEMA public TO readonly;
 GRANT SELECT ON ALL TABLES IN SCHEMA public TO readonly;
-GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO readonly;
+GRANT SELECT ON ALL SEQUENCES IN SCHEMA public TO readonly;
 
 -- owner only grants
 GRANT CREATE ON SCHEMA public TO owner;
@@ -46,7 +46,7 @@ GRANT ALL ON ALL SEQUENCES IN SCHEMA public TO owner;
 ALTER DEFAULT PRIVILEGES FOR ROLE owner IN SCHEMA public
   GRANT SELECT ON TABLES TO readonly;
 ALTER DEFAULT PRIVILEGES FOR ROLE owner IN SCHEMA public
-  GRANT USAGE, SELECT ON SEQUENCES TO readonly;
+  GRANT SELECT ON SEQUENCES TO readonly;
 
 -- Grants to future objects for writers
 ALTER DEFAULT PRIVILEGES FOR ROLE owner IN SCHEMA public

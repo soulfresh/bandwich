@@ -38,6 +38,27 @@ describe('buildTestInvocation', () => {
       ]);
     });
 
+    test('--match is forwarded as one token and anchored to test functions', () => {
+      expect(buildTestInvocation('db', ['roles', '--match', 'readonly'], {}).args).toEqual([
+        '--verbose',
+        '/tests/roles.sql',
+        '--match=^test.*(readonly)',
+      ]);
+      expect(buildTestInvocation('db', ['-x', 'owner|migrator', 'roles'], {}).args).toEqual([
+        '--verbose',
+        '--match=^test.*(owner|migrator)',
+        '/tests/roles.sql',
+      ]);
+      expect(buildTestInvocation('db', ['--match=^test_roles'], {}).args).toEqual([
+        '--verbose',
+        '--match=^test_roles',
+      ]);
+      expect(buildTestInvocation('db', ['--match=readonly'], {}).args).toEqual([
+        '--verbose',
+        '--match=^test.*(readonly)',
+      ]);
+    });
+
     test('paths and pg_prove options pass through untouched', () => {
       expect(buildTestInvocation('db', ['/tests/roles.sql', '--timer'], {}).args).toEqual([
         '--verbose',

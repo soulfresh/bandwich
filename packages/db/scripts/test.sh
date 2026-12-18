@@ -80,5 +80,9 @@ for f in "${files[@]}"; do
   psql_super -f "$f"
 done
 
-"${COMPOSE[@]}" exec -T postgres \
+# Allocate a TTY in the container when we have one, so pg_prove colours
+# its output; keep -T (no TTY) when piped so logs and CI stay clean.
+tty_flag=(-T)
+[ -t 1 ] && tty_flag=()
+"${COMPOSE[@]}" exec "${tty_flag[@]+"${tty_flag[@]}"}" postgres \
   pg_prove --runtests -U "$PGTAP_USER" -d "$PGDB" "${prove_args[@]+"${prove_args[@]}"}"

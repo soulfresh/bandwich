@@ -160,7 +160,7 @@ Decisions worth keeping go in `docs/decisions/`.
   Verified by hand on 2026-12-18 unless marked (unchecked).
 
   Schema changes
-  - `application` cannot create a table. `migrator` cannot either without
+  - [x] `application` cannot create a table. `migrator` cannot either without
     switching. `owner` can.
   - `application` cannot `SET ROLE owner`.
   - `migrator` can `SET ROLE owner` and `SET ROLE readonly`.

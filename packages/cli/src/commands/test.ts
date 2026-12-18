@@ -26,9 +26,57 @@ export function buildTestInvocation(
   }
   if (pkg === 'db') {
     const args = options.quiet ? [] : ['--verbose'];
-    return { command: DB_RUNNER, args: [...args, ...rest.map(toPgProveArg)] };
+    return { command: DB_RUNNER, args: [...args, ...toPgProveArgs(rest)] };
   }
   return { command: 'pnpm', args: ['--filter', `@bandwich/${pkg}`, 'test', ...rest] };
+}
+
+/**
+ * pg_prove options that take a value. Spelled `--match readonly` on the
+ * command line, they are forwarded as one token, `--match=readonly`, so the
+ * runner (which treats every dash-less argument as a test file) never
+ * mistakes the value for a file. Short forms are expanded to their long name.
+ */
+const VALUE_FLAGS: Record<string, string> = {
+  '-x': '--match',
+  '--match': '--match',
+  '-s': '--schema',
+  '--schema': '--schema',
+  '-j': '--jobs',
+  '--jobs': '--jobs',
+  '--formatter': '--formatter',
+  '--set': '--set',
+  '--pset': '--pset',
+  '--state': '--state',
+  '--rules': '--rules',
+  '--archive': '--archive',
+  '-a': '--archive',
+};
+
+function toPgProveArgs(rest: string[]): string[] {
+  const out: string[] = [];
+  for (let i = 0; i < rest.length; i++) {
+    const arg = rest[i]!;
+    const long = VALUE_FLAGS[arg];
+    if (long !== undefined && i + 1 < rest.length) {
+      out.push(`${long}=${valueFor(long, rest[++i]!)}`);
+    } else if (arg.startsWith('--match=')) {
+      out.push(`--match=${valueFor('--match', arg.slice('--match='.length))}`);
+    } else {
+      out.push(toPgProveArg(arg));
+    }
+  }
+  return out;
+}
+
+/**
+ * pg_prove's --match replaces runtests()' default `^test` pattern outright,
+ * so an unanchored regex would also match pgTAP's own functions and run them
+ * as tests. Anchor it unless the author already did.
+ */
+function valueFor(flag: string, value: string): string {
+  if (flag === '--match' && !value.startsWith('^')) return `^test.*(${value})`;
+  return value;
 }
 
 /**
@@ -58,6 +106,7 @@ Examples:
   ./bw test api             tests for @bandwich/api
   ./bw test db              every pgTAP file, verbose, in a throwaway container
   ./bw test db roles        just tests/roles.sql
+  ./bw test db roles --match readonly   one test (regex on function names)
   ./bw test db roles --timer   extra flags go to pg_prove`,
     )
     .action((pkg: string | undefined, args: string[], options: TestOptions) => {
