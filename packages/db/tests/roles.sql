@@ -1,13 +1,4 @@
-BEGIN;
-
-CREATE FUNCTION setup_role() RETURNS SETOF TEXT AS $$
-BEGIN
-  SET ROLE readonly;
-  RETURN;
-END
-$$ LANGUAGE plpgsql;
-
-CREATE FUNCTION test_app_cannot_create_tables() RETURNS SETOF TEXT AS $$
+CREATE FUNCTION test_roles_app_cannot_create_tables() RETURNS SETOF TEXT AS $$
 BEGIN
 
   SET ROLE application;
@@ -25,7 +16,7 @@ BEGIN
 END
 $$ LANGUAGE plpgsql;
 
-CREATE FUNCTION test_migrator_cannot_create_tables() RETURNS SETOF TEXT AS $$
+CREATE FUNCTION test_roles_migrator_cannot_create_tables() RETURNS SETOF TEXT AS $$
 BEGIN
 
   SET ROLE migrator;
@@ -41,7 +32,7 @@ BEGIN
 END
 $$ LANGUAGE plpgsql;
 
-CREATE FUNCTION test_owner_can_create_tables() RETURNS SETOF TEXT AS $$
+CREATE FUNCTION test_roles_owner_can_create_tables() RETURNS SETOF TEXT AS $$
 BEGIN
 
   SET ROLE owner;
@@ -63,7 +54,3 @@ BEGIN
 
 END
 $$ LANGUAGE plpgsql;
-
-SELECT * FROM runtests();
-
-ROLLBACK;

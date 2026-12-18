@@ -64,9 +64,9 @@ Tests run against a throwaway PostgreSQL, never the dev container.
 project (`bandwich-test`) on an empty tmpfs data directory, so `initdb` and
 the role bootstrap run from scratch on every run and a broken `init.sql`
 fails the suite (the container logs are printed). It then creates the
-`pgtap` extension as the Compose superuser, runs `pg_prove` inside the
-container, and tears the project down whether or not the tests passed. A
-run costs about two seconds on top of the tests themselves.
+`pgtap` extension, loads `tests/_prelude.sql` and the test files with psql,
+runs `pg_prove --runtests` once, and tears the project down whether or not
+the tests passed. A run costs about two seconds on top of the tests.
 
 The test container is built from `docker/Dockerfile`: stock `postgres:18`
 plus the `postgresql-18-pgtap` and `pg_prove` packages from the PGDG
@@ -83,12 +83,19 @@ overrides it.
 The script is deliberately not wired to the Turbo `test` task: CI has no
 container yet, and `pnpm test` must stay runnable without Docker.
 
-Test files are human-owned and use pgTAP's xUnit runner, `runtests()`:
-each test is a `test_*` plpgsql function returning `SETOF TEXT`, a `setup_*`
-function runs before each test, and the runner rolls every test back in a
-subtransaction. That rollback reverts `SET ROLE` and any objects the test
-created, so tests never clean up after themselves. Wrap the whole file in
-`BEGIN; ... ROLLBACK;` so the test functions themselves are not committed.
-`tests/isolation.sql` proves the contract and documents the pattern; every
-other file should copy its `setup_role()` so tests start as `readonly` and
-switch roles explicitly.
+Test files are human-owned and contain nothing but pgTAP xUnit functions:
+each test is a `test_*` plpgsql function returning `SETOF TEXT`. There is no
+transaction wrapper and no `runtests()` call in the files; the runner loads
+them into the throwaway database and `pg_prove --runtests` runs every loaded
+function in one pass. Each test runs in a subtransaction that is rolled back,
+which reverts `SET ROLE` and any objects the test created, so tests never
+clean up after themselves.
+
+`tests/_prelude.sql` is loaded first and is not a test file (anything
+starting with `_` is skipped). It defines `setup_role()`, which runtests()
+calls before every test so each one starts as `readonly` and switches roles
+explicitly. `tests/isolation.sql` proves that contract.
+
+Function names are global across the suite: loading a second file that
+defines an existing name fails. Prefix tests with the file name
+(`test_roles_...`, `test_isolation_...`); runtests() runs them in name order.
