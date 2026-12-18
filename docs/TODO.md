@@ -188,22 +188,24 @@ Decisions worth keeping go in `docs/decisions/`.
   - [x] Every sequence in `public` is owned by `owner`.
 
   Connecting
-  - PUBLIC has no CONNECT on the application database.
+  - [x] PUBLIC has no CONNECT on the application database. (catalog check,
+    `tests/database_grants.sql`)
   - `application` and `migrator` can log in with their passwords. (unchecked)
-  - `readonly`, `write`, and `owner` cannot log in. (unchecked)
-  - PUBLIC still has CONNECT on `postgres` and `template1`, by decision.
-    (unchecked)
+  - `readonly`, `write`, and `owner` cannot log in. (unchecked as a
+    connection; the catalog says only `application` and `migrator` have
+    LOGIN, `tests/role_attributes.sql`)
+  - [x] PUBLIC still has CONNECT on `postgres` and `template1`, by decision.
 
   Role attributes
-  - No role except the bootstrap superuser has BYPASSRLS, SUPERUSER,
-    CREATEROLE, or CREATEDB. (unchecked)
-  - `migrator` holds no privileges of its own: a plain `SELECT` on an existing
-    table fails before `SET ROLE`. (unchecked)
+  - [x] No role except the bootstrap superuser has BYPASSRLS, SUPERUSER,
+    CREATEROLE, or CREATEDB.
+  - [x] `migrator` holds no privileges of its own: a plain `SELECT` on an existing
+    table fails before `SET ROLE`.
 
   Database and schema level
-  - `readonly` cannot create a temp table; `write` can. (unchecked)
-  - PUBLIC keeps USAGE on `public`, by decision; only `owner` has CREATE.
-    (unchecked)
+  - [x] `readonly` cannot create a temp table; `write` can.
+  - [x] PUBLIC keeps USAGE on `public`, by decision; only `owner` (and the
+    schema owner `pg_database_owner`) has CREATE.
 
   Bootstrap
   - Running the init SQL a second time against the same cluster fails on the
