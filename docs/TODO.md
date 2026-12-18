@@ -161,7 +161,8 @@ Decisions worth keeping go in `docs/decisions/`.
 
   Schema changes
   - [x] `application` cannot create a table. `migrator` cannot either without
-    switching. `owner` can.
+    switching (red-checked with `INHERIT TRUE`). `readonly` and `write`
+    cannot. `owner` can.
   - `application` cannot `SET ROLE owner`.
   - `migrator` can `SET ROLE owner` and `SET ROLE readonly`.
   - A table created after `SET ROLE owner` is owned by `owner`; one created
@@ -169,18 +170,22 @@ Decisions worth keeping go in `docs/decisions/`.
     prevents).
 
   Default privileges
-  - A table created after the roles exist is readable and writable by
+  - [x] A table created after the roles exist is readable and writable by
     `application` with no grant in the migration. Fails against the first
-    version of the roles file; the most valuable test in the set.
-  - The same table is readable and not writable by `readonly`.
-  - A sequence created after the roles exist: `readonly` can `currval`, cannot
-    `nextval`; `write` can `nextval` and `setval`. (unchecked)
+    version of the roles file; the most valuable test in the set. Tested for
+    `application` and `write`; red-checked against `FOR ROLE migrator`.
+  - [x] The same table is readable and not writable by `readonly`.
+  - [x] A sequence created after the roles exist: `readonly` can `currval`, cannot
+    `nextval`; `write` can `nextval` and `setval`. The test found `readonly`
+    could `nextval` (USAGE permits it); `init.sql` now grants SELECT only.
   - `schema_migrations` is owned by `owner` after the first `dbmate up`.
     (unchecked; proves the connection-string role switch works)
 
   Ownership
-  - Every table in `public` is owned by `owner`.
-  - Every sequence in `public` is owned by `owner`. (unchecked)
+  - [x] Every table in `public` is owned by `owner`. (`tests/ownership.sql`;
+    vacuous until migrations load into the harness, pgTAP's own relations
+    excluded)
+  - [x] Every sequence in `public` is owned by `owner`.
 
   Connecting
   - PUBLIC has no CONNECT on the application database.

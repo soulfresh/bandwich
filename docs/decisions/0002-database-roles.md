@@ -2,6 +2,7 @@
 
 **Status:** Accepted, 2026-12-18. Local layout verified by hand; Cloud SQL
 bootstrap and role evolution still open (see `docs/TODO.md`, step 2).
+Amended 2026-12-18: `readonly` holds SELECT only on sequences, not USAGE.
 
 ## Decision
 
@@ -10,7 +11,7 @@ before it:
 
 | Group | Holds | Inherits |
 | --- | --- | --- |
-| `readonly` | CONNECT on the database, USAGE on `public`, SELECT on tables, USAGE and SELECT on sequences | nothing |
+| `readonly` | CONNECT on the database, USAGE on `public`, SELECT on tables, SELECT on sequences | nothing |
 | `write` | TEMPORARY on the database, INSERT/UPDATE/DELETE on tables, UPDATE on sequences | `readonly` |
 | `owner` | CREATE on `public`; owns every object | `write` |
 
@@ -42,6 +43,16 @@ transaction. Resetting is `docker compose down -v`.
 
 Traceability does not need per-person ownership. The server log records
 `session_user`, the login identity, even after `SET ROLE`.
+
+## Why `readonly` has SELECT, not USAGE, on sequences
+
+The stock pattern grants USAGE, but on a sequence USAGE permits `nextval`
+as well as `currval`. A role that cannot insert has no reason to consume
+sequence values. SELECT alone still allows `currval`, `lastval`, and
+reading the sequence relation (what `pg_dump` needs). `write` keeps
+`currval` through inheritance from `readonly` and gains `nextval` and
+`setval` through its own UPDATE. Found by the sequence privilege tests in
+`packages/db/tests/roles.sql`, 2026-12-18.
 
 ## Why `migrator` does not inherit
 
