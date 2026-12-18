@@ -61,6 +61,14 @@ Decisions worth keeping go in `docs/decisions/`.
 - [x] Which role runs this migration (2026-12-18, see ADR 0002). dbmate logs
   in as `migrator` and the session switches to `owner`, so every object is
   owned by `owner` and the `FOR ROLE owner` default privileges fire.
+- [x] Schema: `public` (2026-12-18). PostgreSQL 15+ removed PUBLIC's CREATE
+  on `public`, which was the reason for the old "always use your own schema"
+  advice; `init.sql` grants CREATE to `owner` alone and the tests assert it.
+  A dedicated schema would keep extension objects out of the ownership sweep
+  and drop the PUBLIC USAGE leftover, at the cost of a `search_path` setting
+  and per-schema grants to maintain. Not worth it for one application with
+  no second namespace in sight. `ALTER TABLE ... SET SCHEMA` plus redoing
+  the grants is the path if that changes.
 - [ ] Switch the dbmate `DATABASE_URL` in `docker-compose.yml` from the
   superuser to `migrator` with `options=-c role=owner`. Verify with `SELECT
   current_user, session_user` through dbmate and by checking that

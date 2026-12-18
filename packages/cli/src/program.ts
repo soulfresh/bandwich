@@ -1,5 +1,6 @@
 import { styleText } from 'node:util';
 import { Command } from 'commander';
+import { registerGenerate } from './commands/generate.ts';
 import { registerTest } from './commands/test.ts';
 
 export function createProgram(repoRoot: string): Command {
@@ -16,5 +17,6 @@ export function createProgram(repoRoot: string): Command {
       styleArgumentText: (s) => styleText('green', s),
     });
   registerTest(program, repoRoot);
+  registerGenerate(program, repoRoot);
   return program;
 }

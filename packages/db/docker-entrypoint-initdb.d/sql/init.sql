@@ -8,18 +8,12 @@ GRANT readonly TO write;
 GRANT write TO owner;
 
 -- Users
--- TODO Figure out how to inject these passwords?
 CREATE USER application WITH PASSWORD :'application_password'; -- API connecting to DB
 CREATE USER migrator WITH PASSWORD :'migrator_password'; -- Migrations runner (dbmate)
 
 -- Assign users to groups
 GRANT write TO application;
 GRANT owner TO migrator WITH INHERIT FALSE, SET TRUE;
-
--- TODO use the public schema or our own?
--- TODO Where do user roles belong?
--- CREATE USER marcwren WITH PASSWORD 'changeme';
--- GRANT owner TO marcwren;
 
 -- Remove default privs 
 REVOKE ALL ON DATABASE :"postgres_db" FROM PUBLIC;
