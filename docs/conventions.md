@@ -145,6 +145,7 @@ boundaries in `CLAUDE.md` take precedence over anything here.
   from the linted file's directory.
 - Husky runs lint-staged on commit: ESLint `--fix` per workspace, then
   Prettier. CI (`.github/workflows/ci.yml`) runs install, lint, typecheck,
-  test, and the Prettier check on pull requests.
+  test, and the Prettier check on pull requests, plus a separate `db-tests`
+  job that runs the pgTAP suite against a throwaway PostgreSQL container.
 - Commit messages use conventional prefixes (`feat`, `fix`, `chore`,
   `refactor`, `docs`, `test`).

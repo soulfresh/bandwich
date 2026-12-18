@@ -80,8 +80,9 @@ has none of this. After changing the Dockerfile run
 container paths. The default connection is the Compose superuser; `PGTAP_USER`
 overrides it.
 
-The script is deliberately not wired to the Turbo `test` task: CI has no
-container yet, and `pnpm test` must stay runnable without Docker.
+The script is deliberately not wired to the Turbo `test` task, so `pnpm
+test` stays runnable without Docker. CI runs it as its own job
+(`db-tests` in `.github/workflows/ci.yml`) on every pull request.
 
 Test files are human-owned and contain nothing but pgTAP xUnit functions:
 each test is a `test_*` plpgsql function returning `SETOF TEXT`. There is no

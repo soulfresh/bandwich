@@ -22,3 +22,14 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm turbo run lint typecheck test
       - run: pnpm format:check
+
+  db-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      # Same script as `./bw test db` locally: builds the pgTAP image, starts
+      # a throwaway PostgreSQL from docker-compose.test.yml, runs the role
+      # bootstrap from scratch, loads the tests, runs pg_prove --runtests.
+      # Needs only Docker, which the runner provides.
+      - run: docker compose -f docker-compose.test.yml build
+      - run: packages/db/scripts/test.sh
