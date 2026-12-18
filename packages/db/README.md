@@ -37,7 +37,7 @@ unless explicitly delegated for a specific task.
 
 ## Local Postgres
 
-    docker compose up -d   # from the repo root; .env is optional (builds the image on first run)
+    docker compose up -d   # from the repo root; .env is optional
     docker compose ps
     docker compose down -v # reset: wipes the data volume so init runs again
 
@@ -53,22 +53,32 @@ Check the result as the superuser with `\du`, `\drg`, `\l`, `\dn+ public`:
 
     docker compose exec postgres psql -U bandwich -d bandwich
 
-The container is built from `docker/Dockerfile`: stock `postgres:18` plus the
-`postgresql-18-pgtap` and `pg_prove` packages from the PGDG repository the
-image already uses. Cloud SQL never sees this image; it exists for tests.
-After changing the Dockerfile run `docker compose build postgres`.
-
 ## Database tests (pgTAP)
 
-    pnpm test:db                              # every tests/*.sql
+    pnpm test:db                                # every tests/*.sql
     pnpm test:db -- --verbose /tests/roles.sql  # one file, show each assertion
-    PGTAP_USER=migrator pnpm test:db          # connect as a different login
+    PGTAP_USER=migrator pnpm test:db            # connect as a different login
 
-`scripts/test.sh` creates the `pgtap` extension if needed (as the Compose
-superuser; it is a test dependency, so it is not in the role bootstrap) and
-runs `pg_prove` inside the container. `tests/` is mounted read-only at
-`/tests`, so paths given to the script are container paths. The default
-connection is the Compose superuser; `PGTAP_USER` overrides it.
+Tests run against a throwaway PostgreSQL, never the dev container.
+`scripts/test.sh` starts `docker-compose.test.yml` under its own Compose
+project (`bandwich-test`) on an empty tmpfs data directory, so `initdb` and
+the role bootstrap run from scratch on every run and a broken `init.sql`
+fails the suite (the container logs are printed). It then creates the
+`pgtap` extension as the Compose superuser, runs `pg_prove` inside the
+container, and tears the project down whether or not the tests passed. A
+run costs about two seconds on top of the tests themselves.
+
+The test container is built from `docker/Dockerfile`: stock `postgres:18`
+plus the `postgresql-18-pgtap` and `pg_prove` packages from the PGDG
+repository the image already uses. It runs with `lc_messages=C` so error
+messages asserted with `throws_ok` are the untranslated English in the
+server source. The dev container in `docker-compose.yml` stays stock and
+has none of this. After changing the Dockerfile run
+`docker compose -p bandwich-test -f docker-compose.test.yml build`.
+
+`tests/` is mounted read-only at `/tests`, so paths given to the script are
+container paths. The default connection is the Compose superuser; `PGTAP_USER`
+overrides it.
 
 The script is deliberately not wired to the Turbo `test` task: CI has no
 container yet, and `pnpm test` must stay runnable without Docker.

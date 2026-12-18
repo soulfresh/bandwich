@@ -1,7 +1,6 @@
 services:
   postgres:
-    build: packages/db/docker
-    image: bandwich-postgres:18
+    image: postgres:18
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-bandwich}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-bandwich}
@@ -13,7 +12,6 @@ services:
     volumes:
       - postgres-data:/var/lib/postgresql
       - ./packages/db/docker-entrypoint-initdb.d:/docker-entrypoint-initdb.d:ro
-      - ./packages/db/tests:/tests:ro
     healthcheck:
       test: ['CMD-SHELL', 'pg_isready -U ${POSTGRES_USER:-bandwich} -d ${POSTGRES_DB:-bandwich}']
       interval: 5s

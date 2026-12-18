@@ -1,0 +1,34 @@
+# Throwaway PostgreSQL for the database test suite. Standalone: not an
+# overlay of docker-compose.yml, so the dev container and its data are never
+# touched. scripts/test.sh brings it up under its own project name, runs
+# pg_prove inside it, and tears it down.
+#
+# Every run starts from an empty data directory, so the role bootstrap in
+# packages/db/docker-entrypoint-initdb.d is exercised on every run.
+services:
+  postgres:
+    build: packages/db/docker
+    image: bandwich-postgres-test:18
+    # Test-only server settings. lc_messages=C pins error messages to the
+    # untranslated English that tests assert on with throws_ok.
+    command: postgres -c lc_messages=C
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-bandwich}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-bandwich}
+      POSTGRES_DB: ${POSTGRES_DB:-bandwich}
+      MIGRATOR_PASSWORD: ${MIGRATOR_PASSWORD:-migrator}
+      APPLICATION_PASSWORD: ${APPLICATION_PASSWORD:-application}
+    # No ports: pg_prove runs inside the container.
+    tmpfs:
+      - /var/lib/postgresql
+    volumes:
+      # The same bootstrap production will get, read-only. The pgtap
+      # extension is created by scripts/test.sh, not by an init file: a file
+      # cannot be bind-mounted inside this read-only directory mount.
+      - ./packages/db/docker-entrypoint-initdb.d:/docker-entrypoint-initdb.d:ro
+      - ./packages/db/tests:/tests:ro
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U ${POSTGRES_USER:-bandwich} -d ${POSTGRES_DB:-bandwich}']
+      interval: 1s
+      timeout: 3s
+      retries: 30
