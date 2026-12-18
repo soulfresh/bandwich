@@ -28,8 +28,17 @@ PGTAP_USER="${PGTAP_USER:-$PGUSER_SUPER}"
 # pnpm forwards a literal "--" when called as `pnpm test:db -- <args>`.
 [ "${1:-}" = "--" ] && shift
 
-if [ "$#" -eq 0 ]; then
-  set -- --ext .sql --recurse /tests
+# Default to every file under /tests when no file or directory was named
+# (options such as --verbose do not count).
+has_path=false
+for arg in "$@"; do
+  case "$arg" in
+    -*) ;;
+    *) has_path=true ;;
+  esac
+done
+if [ "$has_path" = false ]; then
+  set -- "$@" --ext .sql --recurse /tests
 fi
 
 cleanup() {

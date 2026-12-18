@@ -195,6 +195,9 @@ catalogs:
     '@types/jest':
       specifier: ^30.0.0
       version: 30.0.0
+    commander:
+      specifier: ^15.1.0
+      version: 15.1.0
     eslint:
       specifier: ^10.16.0
       version: 10.16.0
@@ -382,6 +385,37 @@ importers:
       zod:
         specifier: 'catalog:'
         version: 4.6.7
+    devDependencies:
+      '@bandwich/config-eslint':
+        specifier: workspace:*
+        version: link:../config-eslint
+      '@bandwich/config-jest':
+        specifier: workspace:*
+        version: link:../config-jest
+      '@bandwich/config-typescript':
+        specifier: workspace:*
+        version: link:../config-typescript
+      '@types/jest':
+        specifier: 'catalog:'
+        version: 30.0.0
+      '@types/node':
+        specifier: ^26.1.1
+        version: 26.6.11
+      eslint:
+        specifier: 'catalog:'
+        version: 10.16.0(jiti@1.21.7)(supports-color@8.1.1)
+      jest:
+        specifier: 'catalog:'
+        version: 30.5.2(@types/node@26.6.11)(supports-color@8.1.1)
+      typescript:
+        specifier: 'catalog:'
+        version: 6.0.3
+
+  packages/cli:
+    dependencies:
+      commander:
+        specifier: 'catalog:'
+        version: 15.1.0
     devDependencies:
       '@bandwich/config-eslint':
         specifier: workspace:*
@@ -3893,6 +3927,10 @@ packages:
   commander@12.1.0:
     resolution: {integrity: sha512-Vw8qHK3bZM9y/P10u3Vib8o/DdkvA2OtPtZvD871QKjy74Wj1WSKFILMPRPSdUSx5RFK1arlJzEtA4PkFgnbuA==}
     engines: {node: '>=18'}
+
+  commander@15.1.0:
+    resolution: {integrity: sha512-cgnQ88TRrWcC7pVq46RzJVRMktu3W2RcbnoidnfBsl1bmDCBwJS/udcIZpKoCrbAYYaCqsz1yZCVIgbIaU3ddQ==}
+    engines: {node: '>=22.12.0'}
 
   commander@2.20.3:
     resolution: {integrity: sha512-GpVkmM8vF2vQUkj2LvZmD35JxeJOLCwJ9cUkugyk2nuhbv3+mJvpLYYt+0+USMxE+oj+ey/lJEnhZw75x/OMcQ==}
@@ -11002,6 +11040,8 @@ snapshots:
   color-name@1.1.4: {}
 
   commander@12.1.0: {}
+
+  commander@15.1.0: {}
 
   commander@2.20.3: {}
 

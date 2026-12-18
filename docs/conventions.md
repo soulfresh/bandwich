@@ -15,6 +15,9 @@ boundaries in `CLAUDE.md` take precedence over anything here.
   `pnpm-workspace.yaml`. Add new cross-package dependencies there.
 - Turbo runs `build`, `lint`, `typecheck`, `test`, and `build-storybook`. Dev
   servers run directly: `pnpm dev:mobile`, `pnpm dev:api`, `pnpm dev:storybook`.
+- `./bw` at the repo root is the project CLI for common tasks (`./bw --help`).
+  Node 26 runs its TypeScript source in `packages/cli` directly, so there is no
+  build step; add a command there rather than a new root `package.json` script.
 - `docs/TODO.md` is the working checklist for the current milestone. Specs go
   in `docs/specs/`, plans in `docs/plans/`, decisions in `docs/decisions/`.
 
@@ -38,6 +41,7 @@ boundaries in `CLAUDE.md` take precedence over anything here.
 | `apps/api` | Hono 5 API on Node, deployed to Cloud Run |
 | `packages/ui` | Shared React Native components (React Native Reusables + NativeWind) and Storybook |
 | `packages/api-client` | Zod schemas and typed fetch client; the single API contract |
+| `packages/cli` | The `./bw` project CLI (Commander); `./bw --help` lists the tasks |
 | `packages/db` | Database layer. Human-owned; see `CLAUDE.md` and its README |
 | `packages/config-*` | Shared TypeScript, ESLint, and Jest configuration |
 

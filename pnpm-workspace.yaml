@@ -16,6 +16,7 @@ catalog:
   '@swc/core': ^1.13.0
   '@swc/jest': ^0.2.39
   zod: ^4.6.7
+  commander: ^15.1.0
 
 allowBuilds:
   '@parcel/watcher': true

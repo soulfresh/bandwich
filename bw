@@ -1,0 +1,4 @@
+#!/bin/sh
+# Bandwich project CLI. Source lives in packages/cli; Node 26 runs the
+# TypeScript directly. Run ./bw --help for the command list.
+exec node "$(dirname "$0")/packages/cli/src/cli.ts" "$@"
