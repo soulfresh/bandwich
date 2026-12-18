@@ -37,7 +37,7 @@ unless explicitly delegated for a specific task.
 
 ## Local Postgres
 
-    docker compose up -d   # from the repo root; .env is optional
+    docker compose up -d   # from the repo root; .env is optional (builds the image on first run)
     docker compose ps
     docker compose down -v # reset: wipes the data volume so init runs again
 
@@ -52,3 +52,33 @@ and then enforces the real mode.
 Check the result as the superuser with `\du`, `\drg`, `\l`, `\dn+ public`:
 
     docker compose exec postgres psql -U bandwich -d bandwich
+
+The container is built from `docker/Dockerfile`: stock `postgres:18` plus the
+`postgresql-18-pgtap` and `pg_prove` packages from the PGDG repository the
+image already uses. Cloud SQL never sees this image; it exists for tests.
+After changing the Dockerfile run `docker compose build postgres`.
+
+## Database tests (pgTAP)
+
+    pnpm test:db                              # every tests/*.sql
+    pnpm test:db -- --verbose /tests/roles.sql  # one file, show each assertion
+    PGTAP_USER=migrator pnpm test:db          # connect as a different login
+
+`scripts/test.sh` creates the `pgtap` extension if needed (as the Compose
+superuser; it is a test dependency, so it is not in the role bootstrap) and
+runs `pg_prove` inside the container. `tests/` is mounted read-only at
+`/tests`, so paths given to the script are container paths. The default
+connection is the Compose superuser; `PGTAP_USER` overrides it.
+
+The script is deliberately not wired to the Turbo `test` task: CI has no
+container yet, and `pnpm test` must stay runnable without Docker.
+
+Test files are human-owned and use pgTAP's xUnit runner, `runtests()`:
+each test is a `test_*` plpgsql function returning `SETOF TEXT`, a `setup_*`
+function runs before each test, and the runner rolls every test back in a
+subtransaction. That rollback reverts `SET ROLE` and any objects the test
+created, so tests never clean up after themselves. Wrap the whole file in
+`BEGIN; ... ROLLBACK;` so the test functions themselves are not committed.
+`tests/isolation.sql` proves the contract and documents the pattern; every
+other file should copy its `setup_role()` so tests start as `readonly` and
+switch roles explicitly.

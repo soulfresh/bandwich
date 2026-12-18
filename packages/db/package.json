@@ -4,5 +4,7 @@
   "private": true,
   "description": "Database layer. Human-owned; see README.md and CLAUDE.md.",
   "devDependencies": {},
-  "scripts": {}
+  "scripts": {
+    "test:db": "scripts/test.sh"
+  }
 }
