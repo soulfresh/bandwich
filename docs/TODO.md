@@ -156,20 +156,54 @@ Decisions worth keeping go in `docs/decisions/`.
     versions go red. A test that has never failed has proven nothing.
   - pgTAP needs `CREATE EXTENSION` in the container (init script candidate).
     `down -v` takes seconds; note how long a run takes as the suite grows.
-- [ ] The first assertions. Verified by hand on 2026-12-18, to be hardened:
-  - `application` cannot `CREATE TABLE` (permission denied for schema public);
-    `migrator` cannot without switching; `owner` can.
-  - `application` cannot `SET ROLE owner` (membership is one-way).
-  - A table created after `SET ROLE owner` is selectable, insertable, and
-    deletable by `application` with no grant in the migration. This is the
-    test that fails against the first version of the roles file.
-  - Every table in `public` is owned by `owner` (`pg_class.relowner`).
-  - `readonly` can select and cannot insert.
-  - PUBLIC has no CONNECT on the application database (`\l`).
-  - Not yet checked: no role except the bootstrap superuser has BYPASSRLS;
-    `readonly` cannot create a temp table and `write` can; sequence default
-    privileges once a sequence exists; `schema_migrations` is owned by
-    `owner` after the first `dbmate up`.
+- [ ] The role tests. One line each; decide later which to implement and where.
+  Verified by hand on 2026-12-18 unless marked (unchecked).
+
+  Schema changes
+  - `application` cannot create a table. `migrator` cannot either without
+    switching. `owner` can.
+  - `application` cannot `SET ROLE owner`.
+  - `migrator` can `SET ROLE owner` and `SET ROLE readonly`.
+  - A table created after `SET ROLE owner` is owned by `owner`; one created
+    after `RESET ROLE` as `migrator` is not (the mistake the connection option
+    prevents).
+
+  Default privileges
+  - A table created after the roles exist is readable and writable by
+    `application` with no grant in the migration. Fails against the first
+    version of the roles file; the most valuable test in the set.
+  - The same table is readable and not writable by `readonly`.
+  - A sequence created after the roles exist: `readonly` can `currval`, cannot
+    `nextval`; `write` can `nextval` and `setval`. (unchecked)
+  - `schema_migrations` is owned by `owner` after the first `dbmate up`.
+    (unchecked; proves the connection-string role switch works)
+
+  Ownership
+  - Every table in `public` is owned by `owner`.
+  - Every sequence in `public` is owned by `owner`. (unchecked)
+
+  Connecting
+  - PUBLIC has no CONNECT on the application database.
+  - `application` and `migrator` can log in with their passwords. (unchecked)
+  - `readonly`, `write`, and `owner` cannot log in. (unchecked)
+  - PUBLIC still has CONNECT on `postgres` and `template1`, by decision.
+    (unchecked)
+
+  Role attributes
+  - No role except the bootstrap superuser has BYPASSRLS, SUPERUSER,
+    CREATEROLE, or CREATEDB. (unchecked)
+  - `migrator` holds no privileges of its own: a plain `SELECT` on an existing
+    table fails before `SET ROLE`. (unchecked)
+
+  Database and schema level
+  - `readonly` cannot create a temp table; `write` can. (unchecked)
+  - PUBLIC keeps USAGE on `public`, by decision; only `owner` has CREATE.
+    (unchecked)
+
+  Bootstrap
+  - Running the init SQL a second time against the same cluster fails on the
+    first `CREATE ROLE` and changes nothing, because it is one transaction.
+    (unchecked; documents the run-once contract until the split happens)
 
 ### Learn
 
