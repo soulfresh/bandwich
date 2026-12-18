@@ -15,8 +15,8 @@ boundaries in `CLAUDE.md` take precedence over anything here.
   `pnpm-workspace.yaml`. Add new cross-package dependencies there.
 - Turbo runs `build`, `lint`, `typecheck`, `test`, and `build-storybook`. Dev
   servers run directly: `pnpm dev:mobile`, `pnpm dev:api`, `pnpm dev:storybook`.
-- `TODO.md` is scratch and untracked. Specs go in `docs/specs/`, plans in
-  `docs/plans/`, decisions in `docs/decisions/`.
+- `docs/TODO.md` is the working checklist for the current milestone. Specs go
+  in `docs/specs/`, plans in `docs/plans/`, decisions in `docs/decisions/`.
 
 ## pnpm 12 behaviours to expect
 
@@ -122,11 +122,15 @@ boundaries in `CLAUDE.md` take precedence over anything here.
   empty value or a safe local default. Real `.env` files are git-ignored.
 - `apps/api/.env`: `PORT`, `CORS_ORIGINS`, `GOOGLE_APPLICATION_CREDENTIALS`,
   `FIREBASE_PROJECT_ID`. The server starts without Firebase credentials.
-- Root `.env`: optional overrides for the local container's user, password,
-  database name, and host port. Every value has a default, so the file is not
-  required. The PostgreSQL major version is pinned in `docker-compose.yml`
+- Root `.env`: optional overrides for the local container's superuser,
+  password, database name, host port, and the `migrator` and `application`
+  role passwords. Every value has a default, so the file is not required.
+  The PostgreSQL major version is pinned in `docker-compose.yml`
   (`postgres:18`, floating minor) to match Cloud SQL; it is a project
   decision, not an environment one.
+- Database roles are created by `packages/db/docker-entrypoint-initdb.d/` on
+  the container's first start. Changing that SQL needs `docker compose down
+  -v` to take effect. See `docs/decisions/0002-database-roles.md`.
 
 ## Formatting, linting, hooks, CI
 

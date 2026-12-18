@@ -2,5 +2,7 @@
   "name": "@bandwich/db",
   "version": "0.0.0",
   "private": true,
-  "description": "Database layer. Human-owned; see README.md and CLAUDE.md."
+  "description": "Database layer. Human-owned; see README.md and CLAUDE.md.",
+  "devDependencies": {},
+  "scripts": {}
 }
