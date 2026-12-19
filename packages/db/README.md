@@ -37,18 +37,32 @@ unless explicitly delegated for a specific task.
   committed with the migration that changed it. The test harness fails if a
   fresh database built from the migrations differs from it.
 - Database tests are pgTAP (2026-12-18); see below.
+- Types are generated from the database with Kanel (2026-12-18), connecting
+  as `application`, into `packages/types` (TypeScript plus Zod via
+  kanel-zod). The output is committed and checked for drift like
+  `schema.sql`. See `docs/TODO.md` step 3.
+- Squawk's rules are our rules (2026-12-19). Every migration Squawk
+  flags sets its own timeouts; see the conventions below.
 
 ## Open decisions (see docs/decisions/0001-hosting-platform.md and docs/TODO.md)
 
 - Data access layer details on top of raw SQL
 - Connection pooling strategy for the Cloud SQL micro tier
 - Role bootstrap on Cloud SQL and forward-only evolution of roles
-- Direction of database-to-TypeScript type generation
 - Connection-level tests (logins, `NOLOGIN` refusals) need a harness outside
   the database
 
 ## Conventions for migrations
 
+- Timeouts: when Squawk asks for them, start the file with
+  `SET LOCAL lock_timeout` and `SET LOCAL statement_timeout`, before any
+  statement they protect, with values chosen for that migration. Squawk
+  asks only for statements that lock existing objects, so a create-only
+  migration gets no reminder. `SET LOCAL` lasts until
+  the migration's transaction commits. It does nothing in a
+  `transaction:false` file (still an open decision, see `docs/TODO.md`).
+  A timeout rolls the migration back and the deploy halts; there are no
+  retries yet.
 - One migration per change, named `<timestamp>_<snake_case>.sql` by
   `./bw gen db migration <name>`. Forward only: the `-- migrate:down`
   marker stays but is empty.
@@ -129,8 +143,12 @@ fails the suite (the container logs are printed). It then applies
 exactly as production will, so a failing migration fails the suite and every
 migrated object is owned by `owner`. Next it dumps the migrated schema to a
 temporary directory and diffs it against the committed `schema.sql`; a
-difference fails the suite with the diff. This happens before pgTAP is
-installed so pgTAP's objects never appear in the dump. The migrations are
+difference fails the suite with the diff. It then runs Kanel on the host,
+through the test container's ephemeral loopback port and as `application`,
+into a temporary directory, and diffs the result against the committed
+`packages/types/src/generated`; a difference fails the suite the same way
+(this step needs `pnpm install`). Both checks run before pgTAP is
+installed so pgTAP's objects never appear in the dump or the types. The migrations are
 mounted read-only and the automatic dump is disabled, so a test run never
 rewrites `schema.sql`. Finally it creates the `pgtap` extension, loads
 `tests/_prelude.sql` and the test files with psql, runs `pg_prove

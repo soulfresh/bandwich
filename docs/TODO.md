@@ -123,10 +123,22 @@ Carried forward: recovery mechanics, the `transaction:false` rule, squawk.
   `lint` script (so under `turbo run lint` locally and in CI) and on staged
   migrations via lint-staged. Config in `.squawk.toml`. Its own parser
   already covers PostgreSQL 18 and 19 grammar (checked 2026-12-18).
-- [ ] Human: squawk's `require-lock-timeout` and `require-statement-timeout`
-  fire on the users migration. Decide whether migrations set timeouts
-  (and where: per file, or in the dbmate connection) or exclude the rules
-  in `.squawk.toml` with the reasoning. CI's lint is red until then.
+- [x] Human (2026-12-19): migration timeouts. Squawk's rules are our rules:
+  if squawk warns, the migration changes (or carries a commented
+  `-- squawk-ignore`). Migrations set `SET LOCAL lock_timeout` and
+  `SET LOCAL statement_timeout` at the top of the file, per migration, so
+  each value is chosen deliberately and squawk flags a missing one. The users
+  migration uses 50ms and 500ms: no load to contend with. A timed-out
+  migration rolls back and halts the deploy; retries come later (parking
+  lot). Found while testing squawk:
+  - The timeout rules fire only on statements that lock existing objects; a
+    migration that only creates new objects gets no reminder.
+  - `SET LOCAL` outside a transaction (a `transaction:false` file) is a no-op
+    with a warning, and squawk still accepts it. Those files need another
+    form; part of the open `transaction:false` rule in step 1.
+  - `statement_timeout` bounds each statement, but locks are held until
+    commit, so a multi-statement migration can hold locks for the sum.
+    `transaction_timeout` (PostgreSQL 17+) is unexplored (parking lot).
 - [x] Human (2026-12-18): `migrations/20261218215327_create_users.sql`.
 
 ### Done when
@@ -326,9 +338,25 @@ Carried forward: recovery mechanics, the `transaction:false` rule, squawk.
 
 ### Decide (human)
 
-- [ ] Where generated output lives and whether it is committed or generated in CI. What happens when it drifts from `schema.sql`?
-- [ ] Which role Kanel connects as.
-- [ ] Whether `kanel-zod` output becomes the source of the API's Zod schemas or stays a database-only artifact (for example, validating data before it reaches the database). `packages/api-client` is currently the single API contract; decide how the two relate.
+- [x] Where generated output lives (2026-12-18): `packages/types`
+  (`@bandwich/types`), a package with no database dependencies so any
+  package can import it. `src/generated` is committed and rewritten by
+  `./bw db migrate`, `./bw db reset`, `./bw dev api` and `./bw gen types`,
+  so it changes in the same commit as `schema.sql`. Drift fails
+  `./bw test db` and CI's `db-tests` job, which regenerate from a fresh
+  database and diff.
+- [x] Which role Kanel connects as (2026-12-18): `application`, so the types
+  describe what the API can see. extract-pg-schema reads
+  `information_schema`, which hides objects the role has no privilege on:
+  a grant or RLS change can change the types, and the drift check will show
+  it.
+- [x] Generate `kanel-zod` schemas alongside the types (2026-12-18).
+- [ ] How the `kanel-zod` schemas relate to `packages/api-client`, which is
+  currently the single API contract: the source of the API's Zod schemas, or
+  a database-only artifact (for example, validating data before it reaches
+  the database). Notes: they are cast to `z.Schema<T>` (Kanel's
+  `castToSchema` default), which keeps branded ids but loses `.pick()` and
+  `.extend()`; timestamps are `z.date()`, the `pg` driver's shape, not JSON's.
 
 ### Learn
 
@@ -336,11 +364,19 @@ Carried forward: recovery mechanics, the `transaction:false` rule, squawk.
 
 ### Build
 
-- AI: Kanel config, generation script, CI drift check.
+- [x] AI (2026-12-18): `packages/types/kanel.config.cjs` (citext maps to
+  string; `schema_migrations` and functions are skipped; formatted with the
+  repo's Prettier config), `./bw gen types`, regeneration after every local
+  migrate, and the drift check in `scripts/test.sh`. The test database
+  publishes Postgres on an ephemeral loopback port so Kanel can reach it
+  from the host without colliding with the dev container; CI's `db-tests`
+  job installs Node dependencies for it.
 
 ### Done when
 
-- `pnpm db:types` produces a `Users` type that matches the migrated table, and CI fails if the output is stale.
+- [x] `./bw gen types` produces a `Users` type that matches the migrated
+  table, and CI fails if the output is stale (red-checked 2026-12-18 by
+  hand-editing a generated file).
 
 ## 4. Seed data and factories
 
@@ -412,7 +448,10 @@ not lost.
 - Connection-level tests (logins authenticate, `NOLOGIN` roles are refused) need a harness that opens connections from outside the database; revisit when the API has a `pg` pool to borrow.
 - The ownership sweep covers relations only. Decide whether functions and types should be swept too now that migrations create them (extension-owned objects would need excluding).
 - `schema.sql` is tied to dbmate 2.39 and `pg_dump` 18.7 (the `\restrict` header and version comment). Bumping either is a known regenerate, not drift.
-- `CREATE INDEX CONCURRENTLY` and `transaction:false`: revisit when the first index is added.
+- `CREATE INDEX CONCURRENTLY` and `transaction:false`: revisit when the first index is added. Includes how such a file sets its timeouts, since `SET LOCAL` does nothing there.
+- Migration retries: the deploy halts when a migration fails (for example on `lock_timeout`). Add retries with backoff once short lock timeouts start failing on real load.
+- `transaction_timeout` (PostgreSQL 17+): whether migrations should bound total lock-holding time, not only each statement.
+- Squawk's timeout rules skip create-only migrations. Consider having `./bw gen db migration` write the `SET LOCAL` lines into every new file.
 - Backfills as batched jobs, then `ADD CONSTRAINT ... NOT VALID` + `VALIDATE CONSTRAINT`.
 - Cloud SQL extension allowlist and config defaults differ from the stock image.
 - Backup and point-in-time recovery: see the recovery mechanics item in step 1; rehearse before the first production migration.
