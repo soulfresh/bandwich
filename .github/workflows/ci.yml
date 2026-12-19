@@ -31,7 +31,14 @@ jobs:
       # a throwaway PostgreSQL from docker-compose.test.yml, runs the role
       # bootstrap from scratch, applies the migrations, fails if the result
       # differs from the committed schema.sql, loads the tests, runs
-      # pg_prove --runtests.
-      # Needs only Docker, which the runner provides.
+      # pg_prove --runtests. Between the schema.sql check and the tests it
+      # regenerates packages/types with Kanel and fails on drift, which
+      # needs Node and the workspace dependencies on the runner.
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
       - run: docker compose -f docker-compose.test.yml build
       - run: packages/db/scripts/test.sh

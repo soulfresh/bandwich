@@ -32,3 +32,13 @@ export const startPostgres = (): Invocation => compose('up', '-d', '--wait', 'po
 
 /** Run a dbmate subcommand in the Compose tools profile against the dev database. */
 export const dbmate = (...args: string[]): Invocation => compose('run', '--rm', 'dbmate', ...args);
+
+/**
+ * Regenerate packages/types from the dev database with Kanel. Runs after
+ * every local migrate, beside the schema.sql dump, so the committed types
+ * and schema.sql change together.
+ */
+export const generateTypes = (): Invocation => ({
+  command: 'pnpm',
+  args: ['--filter', '@bandwich/types', 'generate'],
+});

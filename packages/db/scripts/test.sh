@@ -18,6 +18,11 @@
 #      edited after it was applied locally, or the schema was changed by
 #      hand. This runs before pgTAP is installed so pgTAP's own objects
 #      never appear in the dump;
+#   3b. regenerates packages/types with Kanel (on the host, through the
+#      container's ephemeral loopback port, as the application role) into
+#      a temporary directory and diffs it against the committed
+#      packages/types/src/generated. Also before pgTAP, whose functions and
+#      types live in the public schema Kanel reads. Needs `pnpm install`;
 #   4. creates the pgtap extension, loads tests/_prelude.sql, then loads the
 #      test files, all as the compose superuser. Test files only define
 #      test_* functions; the prelude defines what every test shares;
@@ -94,6 +99,22 @@ packages/db/schema.sql does not match a fresh database built from the
 migrations (committed file on the left, fresh dump on the right).
 Regenerate it with `./bw db migrate` on a reset database and commit the
 result, or fix the migration that caused the difference.
+MSG
+  exit 1
+fi
+
+echo "checking packages/types against the migrated database" >&2
+types_port=$("${COMPOSE[@]}" port postgres 5432)
+types_port=${types_port##*:}
+POSTGRES_PORT="$types_port" POSTGRES_DB="$PGDB" KANEL_OUTPUT_PATH="$SCHEMA_DUMP_DIR/types" \
+  pnpm --filter @bandwich/types generate >/dev/null
+if ! diff -ru packages/types/src/generated "$SCHEMA_DUMP_DIR/types"; then
+  cat >&2 <<'MSG'
+
+packages/types/src/generated does not match the types Kanel generates from a
+fresh database built from the migrations (committed files on the left, fresh
+output on the right). Regenerate with `./bw db migrate` (or `./bw gen types`)
+on a reset database and commit the result.
 MSG
   exit 1
 fi

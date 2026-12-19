@@ -18,7 +18,12 @@ services:
       POSTGRES_DB: ${POSTGRES_DB:-bandwich}
       MIGRATOR_PASSWORD: ${MIGRATOR_PASSWORD:-migrator}
       APPLICATION_PASSWORD: ${APPLICATION_PASSWORD:-application}
-    # No ports: pg_prove runs inside the container.
+    # pg_prove runs inside the container. The port is published only so the
+    # Kanel drift check in scripts/test.sh can reach the database from the
+    # host: loopback only, on an ephemeral host port so it never collides
+    # with the dev container's 5432. scripts/test.sh asks Compose for it.
+    ports:
+      - '127.0.0.1::5432'
     tmpfs:
       - /var/lib/postgresql
     volumes:

@@ -1,5 +1,5 @@
 import type { Command } from 'commander';
-import { dbmate, runSteps, type Invocation } from './run.ts';
+import { dbmate, generateTypes, runSteps, startPostgres, type Invocation } from './run.ts';
 
 /**
  * Migration names become part of the file name dbmate creates
@@ -22,6 +22,14 @@ export function buildMigrationInvocation(name: string): Invocation {
   return dbmate('new', name);
 }
 
+/**
+ * Map `bw generate types` onto starting the dev database and running Kanel.
+ * Does not migrate: the types describe the database as it is.
+ */
+export function buildTypesInvocations(): Invocation[] {
+  return [startPostgres(), generateTypes()];
+}
+
 export function registerGenerate(program: Command, repoRoot: string): void {
   const generate = program
     .command('generate')
@@ -32,8 +40,14 @@ export function registerGenerate(program: Command, repoRoot: string): void {
       `
 Examples:
   ./bw generate db migration create_users   new dbmate migration in packages/db/migrations
-  ./bw gen db migration add_bands           same, short form`,
+  ./bw gen db migration add_bands           same, short form
+  ./bw gen types                            regenerate packages/types from the dev database`,
     );
+
+  generate
+    .command('types')
+    .description('regenerate packages/types (TypeScript and Zod) from the dev database with Kanel')
+    .action(() => runSteps(buildTypesInvocations(), repoRoot));
 
   const db = generate.command('db').description('generators for packages/db');
 
