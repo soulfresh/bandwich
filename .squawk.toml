@@ -1,0 +1,20 @@
+# Squawk: migration safety lint for packages/db/migrations.
+# Runs as `pnpm --filter @bandwich/db lint` (so under `turbo run lint` in CI)
+# and on staged migration files through lint-staged.
+# Docs: https://squawkhq.com/docs/cli
+
+# Gates version-dependent rules (e.g. fast ADD COLUMN DEFAULT since 11).
+pg_version = "18.0"
+
+# dbmate wraps each migration file in a transaction unless the file says
+# `-- migrate:up transaction:false`. In such a file add
+# `-- squawk-disable-assume-in-transaction` so the transaction-only rules
+# switch back on for it.
+assume_in_transaction = true
+
+excluded_rules = [
+  # Wants IF NOT EXISTS / IF EXISTS guards. Our migrations are forward-only,
+  # run once each inside a transaction, and deliberately carry no guards
+  # (packages/db/README.md), so the rule contradicts the convention.
+  "prefer-robust-stmts",
+]

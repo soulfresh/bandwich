@@ -151,8 +151,11 @@ boundaries in `CLAUDE.md` take precedence over anything here.
 - ESLint 10 flat config. Each package has its own `eslint.config.mjs` that
   extends `@bandwich/config-eslint/base` or `/react`; ESLint resolves config
   from the linted file's directory.
-- Husky runs lint-staged on commit: ESLint `--fix` per workspace, then
-  Prettier. CI (`.github/workflows/ci.yml`) runs install, lint, typecheck,
+- Squawk lints `packages/db/migrations/*.sql` for unsafe DDL. It is the
+  `lint` script of `@bandwich/db`, so `pnpm lint` and CI run it with the
+  other linters; `.squawk.toml` at the root holds the rule set.
+- Husky runs lint-staged on commit: ESLint `--fix` per workspace, Squawk on
+  staged migrations, then Prettier. CI (`.github/workflows/ci.yml`) runs install, lint, typecheck,
   test, and the Prettier check on pull requests, plus a separate `db-tests`
   job that bootstraps a throwaway PostgreSQL container, applies the
   migrations, checks `schema.sql` for drift, and runs the pgTAP suite.

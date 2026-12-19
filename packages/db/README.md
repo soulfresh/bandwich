@@ -70,6 +70,19 @@ unless explicitly delegated for a specific task.
   touched in one transaction gets the same timestamp and a no-op update
   changes nothing.
 
+## Migration lint (Squawk)
+
+    pnpm --filter @bandwich/db lint   # also runs under `pnpm lint` and in CI
+
+[Squawk](https://squawkhq.com/docs/rules) checks `migrations/*.sql` for DDL
+that is unsafe on a live database: blocking index builds, missing timeouts,
+column drops, type changes, and so on. The rule set lives in `.squawk.toml`
+at the repo root, with a comment on every exclusion. lint-staged runs it on
+staged migration files at commit time. For a one-off exception put
+`-- squawk-ignore <rule>` on the line before the statement; for a
+`transaction:false` migration add `-- squawk-disable-assume-in-transaction`
+to the file so the transaction-only rules apply.
+
 ## Local Postgres
 
     ./bw db migrate   # start postgres if needed, apply pending migrations, write schema.sql

@@ -45,7 +45,7 @@
 
 - DB migrations
   - dbmate (done; `./bw db migrate|status|reset`, `./bw gen db migration`)
-  - squawk for SQL linting on CI (open)
+  - squawk for migration linting, local and CI (done; `pnpm --filter @bandwich/db lint`)
   - Kenel to generate table types from DB (useful for populating mock data)
     - kenel-zod can help create Zod from DB types. might allow us to
       create zod validation for data getting passed to DB

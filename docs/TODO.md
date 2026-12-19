@@ -119,8 +119,14 @@ Carried forward: recovery mechanics, the `transaction:false` rule, squawk.
   container, dump before pgTAP is installed, diff against the committed
   `schema.sql`, fail with the diff. The dump has no owners or grants
   (`--no-owner --no-privileges`), so ownership stays the sweep's job.
-- [ ] AI: add squawk as a CI lint over migration files. Its parser targets
-  PostgreSQL 17 syntax; expect gaps on 18-only DDL.
+- [x] AI (2026-12-18): squawk lints `migrations/*.sql` as the db package's
+  `lint` script (so under `turbo run lint` locally and in CI) and on staged
+  migrations via lint-staged. Config in `.squawk.toml`. Its own parser
+  already covers PostgreSQL 18 and 19 grammar (checked 2026-12-18).
+- [ ] Human: squawk's `require-lock-timeout` and `require-statement-timeout`
+  fire on the users migration. Decide whether migrations set timeouts
+  (and where: per file, or in the dbmate connection) or exclude the rules
+  in `.squawk.toml` with the reasoning. CI's lint is red until then.
 - [x] Human (2026-12-18): `migrations/20261218215327_create_users.sql`.
 
 ### Done when
