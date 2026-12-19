@@ -29,7 +29,9 @@ jobs:
       - uses: actions/checkout@v7
       # Same script as `./bw test db` locally: builds the pgTAP image, starts
       # a throwaway PostgreSQL from docker-compose.test.yml, runs the role
-      # bootstrap from scratch, loads the tests, runs pg_prove --runtests.
+      # bootstrap from scratch, applies the migrations, fails if the result
+      # differs from the committed schema.sql, loads the tests, runs
+      # pg_prove --runtests.
       # Needs only Docker, which the runner provides.
       - run: docker compose -f docker-compose.test.yml build
       - run: packages/db/scripts/test.sh

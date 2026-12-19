@@ -133,8 +133,16 @@ boundaries in `CLAUDE.md` take precedence over anything here.
   (`postgres:18`, floating minor) to match Cloud SQL; it is a project
   decision, not an environment one.
 - Database roles are created by `packages/db/docker-entrypoint-initdb.d/` on
-  the container's first start. Changing that SQL needs `docker compose down
-  -v` to take effect. See `docs/decisions/0002-database-roles.md`.
+  the container's first start. Changing that SQL needs `./bw db reset`
+  (`docker compose down -v`, up, migrate) to take effect. See
+  `docs/decisions/0002-database-roles.md`.
+- Migrations are dbmate files in `packages/db/migrations`, applied with
+  `./bw db migrate` (or by `./bw dev api` before the server starts), never
+  on container start. `./bw gen db migration <name>` creates one.
+  `packages/db/schema.sql` is written by that `migrate` and committed with
+  the migration; `./bw test db` and CI fail if a fresh database differs
+  from it. dbmate connects as `migrator` switched to `owner` through the
+  Compose `DATABASE_URL`; there is no copy in `.env`.
 
 ## Formatting, linting, hooks, CI
 
@@ -146,6 +154,7 @@ boundaries in `CLAUDE.md` take precedence over anything here.
 - Husky runs lint-staged on commit: ESLint `--fix` per workspace, then
   Prettier. CI (`.github/workflows/ci.yml`) runs install, lint, typecheck,
   test, and the Prettier check on pull requests, plus a separate `db-tests`
-  job that runs the pgTAP suite against a throwaway PostgreSQL container.
+  job that bootstraps a throwaway PostgreSQL container, applies the
+  migrations, checks `schema.sql` for drift, and runs the pgTAP suite.
 - Commit messages use conventional prefixes (`feat`, `fix`, `chore`,
   `refactor`, `docs`, `test`).

@@ -25,6 +25,18 @@ unless explicitly delegated for a specific task.
   `readonly` -> `write` -> `owner`; logins `application` (in `write`) and
   `migrator` (in `owner`, no inheritance, switches with `SET ROLE`). `owner`
   owns every object; default privileges are declared once for it.
+- dbmate connects as `migrator` with `options=--role%3Downer` in the URL,
+  so the session is `owner` before any DDL. The `-c role=owner` spelling
+  breaks `pg_dump` (dbmate re-encodes the space as `+`).
+- Everything lives in the `public` schema (2026-12-18). PostgreSQL 15+
+  gives PUBLIC no CREATE there, which was the old reason to avoid it.
+- Extensions are installed by migrations (2026-12-18, ADR 0002 amendment).
+  `owner` holds CREATE on the database, which permits trusted extensions
+  and schemas only.
+- `schema.sql` is written only by a developer's `./bw db migrate` and is
+  committed with the migration that changed it. The test harness fails if a
+  fresh database built from the migrations differs from it.
+- Database tests are pgTAP (2026-12-18); see below.
 
 ## Open decisions (see docs/decisions/0001-hosting-platform.md and docs/TODO.md)
 
@@ -32,8 +44,31 @@ unless explicitly delegated for a specific task.
 - Connection pooling strategy for the Cloud SQL micro tier
 - Role bootstrap on Cloud SQL and forward-only evolution of roles
 - Direction of database-to-TypeScript type generation
-- Database testing strategy (harness undecided; first assertions listed in
-  `docs/TODO.md`)
+- Connection-level tests (logins, `NOLOGIN` refusals) need a harness outside
+  the database
+
+## Conventions for migrations
+
+- One migration per change, named `<timestamp>_<snake_case>.sql` by
+  `./bw gen db migration <name>`. Forward only: the `-- migrate:down`
+  marker stays but is empty.
+- No `IF NOT EXISTS`, `OR REPLACE` or other guards. dbmate runs each file
+  once in a transaction; a guard only hides a conflict.
+- Extensions are created at the top of the first migration that needs them.
+- Constraint and index names are PostgreSQL's defaults (`users_pkey`,
+  `users_email_key`). Keywords and type names in uppercase, identifiers in
+  lowercase.
+- Every column gets a `COMMENT ON COLUMN`; Kanel surfaces them as JSDoc.
+- Row triggers carry a sort-key prefix because PostgreSQL fires same-event
+  triggers in name order: `_a_` to `_y_` for ordered steps,
+  canonicalisation first, and `_zz_` for bookkeeping such as `updated_at`.
+  Trigger names are per table; trigger functions are schema-wide, named
+  with a verb (`normalize_email`, `set_updated_at`) and written against a
+  column name so any table with that column can reuse them.
+- `updated_at` is maintained by `set_updated_at()` behind a
+  `WHEN (OLD.* IS DISTINCT FROM NEW.*)` guard, using `now()`, so every row
+  touched in one transaction gets the same timestamp and a no-op update
+  changes nothing.
 
 ## Local Postgres
 
@@ -67,9 +102,10 @@ Check the result as the superuser with `\du`, `\drg`, `\l`, `\dn+ public`:
 
 ## Database tests (pgTAP)
 
-    pnpm test:db                                # every tests/*.sql
-    pnpm test:db -- --verbose /tests/roles.sql  # one file, show each assertion
-    PGTAP_USER=migrator pnpm test:db            # connect as a different login
+    ./bw test db                        # every tests/*.sql, verbose
+    ./bw test db roles                  # one file
+    ./bw test db roles --match readonly # one test (regex on function names)
+    PGTAP_USER=migrator ./bw test db    # connect as a different login
 
 Tests run against a throwaway PostgreSQL, never the dev container.
 `scripts/test.sh` starts `docker-compose.test.yml` under its own Compose
@@ -78,12 +114,21 @@ the role bootstrap run from scratch on every run and a broken `init.sql`
 fails the suite (the container logs are printed). It then applies
 `migrations/` with dbmate, connecting as `migrator` switched to `owner`
 exactly as production will, so a failing migration fails the suite and every
-migrated object is owned by `owner`. The migrations are mounted read-only
-and the schema dump is disabled, so a test run never rewrites `schema.sql`.
-Finally it creates the `pgtap` extension, loads `tests/_prelude.sql` and the
-test files with psql, runs `pg_prove --runtests` once, and tears the project
-down whether or not the tests passed. A run costs about two seconds on top
-of the tests.
+migrated object is owned by `owner`. Next it dumps the migrated schema to a
+temporary directory and diffs it against the committed `schema.sql`; a
+difference fails the suite with the diff. This happens before pgTAP is
+installed so pgTAP's objects never appear in the dump. The migrations are
+mounted read-only and the automatic dump is disabled, so a test run never
+rewrites `schema.sql`. Finally it creates the `pgtap` extension, loads
+`tests/_prelude.sql` and the test files with psql, runs `pg_prove
+--runtests` once, and tears the project down whether or not the tests
+passed. A run costs about two seconds on top of the tests.
+
+Test files: `roles.sql`, `role_attributes.sql`, `database_grants.sql`,
+`ownership.sql`, `isolation.sql` cover the role graph and grants;
+`users_table.sql` covers the behaviour of the first migrated table. Each
+test switches to the role it is about; the prelude starts every test as
+`readonly`.
 
 The test container is built from `docker/Dockerfile`: stock `postgres:18`
 plus the `postgresql-18-pgtap` and `pg_prove` packages from the PGDG
