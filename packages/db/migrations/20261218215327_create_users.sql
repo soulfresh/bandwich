@@ -1,5 +1,8 @@
 -- migrate:up
 
+SET LOCAL lock_timeout = 50;
+SET LOCAL statement_timeout = 500;
+
 -- allow case insensitive comparisons for emails
 CREATE EXTENSION citext;
 
