@@ -130,3 +130,80 @@ BEGIN
   );
 END
 $$ LANGUAGE plpgsql;
+
+-- CREATE on the database is held by owner (ADR 0002 amendment): it permits
+-- installing trusted extensions and creating schemas, nothing else. The
+-- bootstrap superuser's own entry appears once the ACL is made explicit.
+
+CREATE FUNCTION test_database_grants_create_on_database_is_owner_only() RETURNS SETOF TEXT AS $$
+BEGIN
+  RETURN NEXT is(
+    (SELECT array_agg(pg_get_userbyid(a.grantee) ORDER BY pg_get_userbyid(a.grantee))
+       FROM pg_database d, aclexplode(d.datacl) a
+      WHERE d.datname = current_database() AND a.privilege_type = 'CREATE'),
+    (SELECT array_agg(r ORDER BY r)
+       FROM unnest(ARRAY['owner', pg_get_userbyid(10)]::name[]) r),
+    'CREATE on the database is held by owner and the bootstrap superuser only'
+  );
+END
+$$ LANGUAGE plpgsql;
+
+-- Shared body for the "cannot install extensions" matrix. hstore is a
+-- trusted extension the migrations do not install, so the only thing
+-- standing in the way is CREATE on the database. Each role gets a thin
+-- test_* wrapper so it is reported, and selectable with --match, on its own.
+
+CREATE FUNCTION database_grants_cannot_create_extension(r text) RETURNS SETOF TEXT AS $$
+BEGIN
+  EXECUTE format('SET ROLE %I', r);
+  RETURN NEXT is(current_user::text, r, format('running as %s', r));
+
+  RETURN NEXT throws_ok(
+    'CREATE EXTENSION hstore',
+    '42501',
+    'permission denied to create extension "hstore"',
+    format('%s cannot install a trusted extension', r)
+  );
+END
+$$ LANGUAGE plpgsql;
+
+CREATE FUNCTION test_database_grants_app_cannot_create_extension() RETURNS SETOF TEXT AS $$
+BEGIN
+  RETURN QUERY SELECT * FROM database_grants_cannot_create_extension('application');
+END
+$$ LANGUAGE plpgsql;
+
+CREATE FUNCTION test_database_grants_migrator_cannot_create_extension() RETURNS SETOF TEXT AS $$
+BEGIN
+  RETURN QUERY SELECT * FROM database_grants_cannot_create_extension('migrator');
+END
+$$ LANGUAGE plpgsql;
+
+CREATE FUNCTION test_database_grants_readonly_cannot_create_extension() RETURNS SETOF TEXT AS $$
+BEGIN
+  RETURN QUERY SELECT * FROM database_grants_cannot_create_extension('readonly');
+END
+$$ LANGUAGE plpgsql;
+
+CREATE FUNCTION test_database_grants_write_cannot_create_extension() RETURNS SETOF TEXT AS $$
+BEGIN
+  RETURN QUERY SELECT * FROM database_grants_cannot_create_extension('write');
+END
+$$ LANGUAGE plpgsql;
+
+CREATE FUNCTION test_database_grants_owner_can_create_trusted_extension() RETURNS SETOF TEXT AS $$
+BEGIN
+  SET ROLE owner;
+  RETURN NEXT is(current_user::text, 'owner', 'running as owner');
+
+  RETURN NEXT lives_ok(
+    'CREATE EXTENSION hstore',
+    'owner can install a trusted extension'
+  );
+
+  RETURN NEXT ok(
+    EXISTS (SELECT 1 FROM pg_extension WHERE extname = 'hstore'),
+    'the extension is installed'
+  );
+END
+$$ LANGUAGE plpgsql;

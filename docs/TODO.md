@@ -18,7 +18,9 @@ Decisions worth keeping go in `docs/decisions/`.
 - [x] `docker compose up` works without a root `.env`
 - [x] Amend `docs/decisions/0001-hosting-platform.md` to record the decision
 
-## 1. Migration tool and the first migration
+## 1. Migration tool and the first migration (done 2026-12-18)
+
+Carried forward: recovery mechanics, the `transaction:false` rule, squawk.
 
 ### Decide (human)
 
@@ -54,18 +56,49 @@ Decisions worth keeping go in `docs/decisions/`.
     supplied ids can be added later without a schema change.
   - first name: string nullable
   - last name: string nullable
-  - email: string non-null unique key lowercased
+  - email: `citext`, non-null, unique, stored lowercase (2026-12-18).
+    `citext` makes every comparison case-insensitive at the column, so no
+    caller (human or AI-generated) has to remember to `lower()` a lookup; a
+    `BEFORE INSERT OR UPDATE` trigger canonicalises the stored value so
+    reads, exports and external systems see one form. Rejected: plain
+    `text` + trigger (read side depends on every query remembering), a
+    nondeterministic ICU collation (no extension and plain `text` for
+    Kanel, but an unfamiliar object with ICU version tracking; revisit if
+    `citext` becomes a problem). Costs accepted: an extension to install
+    (`owner` lacks CREATE on the database, so decide bootstrap vs grant),
+    an ownership-sweep exclusion for extension-owned objects, a custom type
+    for Kanel. `citext` is on the Cloud SQL allowlist.
   - auth_id: string unique nullable (null = invited)
   - setting `auth_id` for invited users should use an `auth_id IS NULL`
     condition along with Read Committed isolation level.
 - [x] Which role runs this migration (2026-12-18, see ADR 0002). dbmate logs
   in as `migrator` and the session switches to `owner`, so every object is
   owned by `owner` and the `FOR ROLE owner` default privileges fire.
-- [ ] Switch the dbmate `DATABASE_URL` in `docker-compose.yml` from the
-  superuser to `migrator` with `options=-c role=owner`. Verify with `SELECT
-  current_user, session_user` through dbmate and by checking that
-  `schema_migrations` is owned by `owner` after the first `up`. Fallback if
-  the driver mangles the option: `ALTER ROLE migrator SET role = owner`.
+- [x] Schema: `public` (2026-12-18). PostgreSQL 15+ removed PUBLIC's CREATE
+  on `public`, which was the reason for the old "always use your own schema"
+  advice; `init.sql` grants CREATE to `owner` alone and the tests assert it.
+  A dedicated schema would keep extension objects out of the ownership sweep
+  and drop the PUBLIC USAGE leftover, at the cost of a `search_path` setting
+  and per-schema grants to maintain. Not worth it for one application with
+  no second namespace in sight. `ALTER TABLE ... SET SCHEMA` plus redoing
+  the grants is the path if that changes.
+- [x] dbmate connects as `migrator` with `options=--role%3Downer` (2026-12-18).
+  Verified: `current_user=owner, session_user=migrator` through libpq, and
+  `schema_migrations` and `users` are owned by `owner` after `migrate`.
+  Finding: the `-c role=owner` spelling works for the Go driver but breaks
+  `pg_dump`, because dbmate re-encodes the URL's space as `+` and libpq
+  reports an unrecognized parameter `+role`. The server accepts the
+  space-free `--name=value` form for startup options, so that is what both
+  Compose files use. The `ALTER ROLE migrator SET role = owner` fallback was
+  not needed.
+- [x] Local workflow (2026-12-18): `./bw db migrate|status|reset` wrap dbmate
+  in the Compose tools profile; `./bw dev api` starts postgres, migrates,
+  then runs the API. Migrations are never run on container start: that
+  couples two lifecycles the deploy keeps separate, applies half-written
+  files on unrelated restarts, and churns `schema.sql` from a process
+  nobody invoked. `schema.sql` is written only by a developer's `migrate`
+  and lands in the same commit as the migration; the harness and
+  production run with the dump off.
 
 ### Learn
 
@@ -78,18 +111,23 @@ Decisions worth keeping go in `docs/decisions/`.
 
 ### Build
 
-- AI: install dbmate, add package scripts (`db:migrate`, `db:status`,
-  `db:dump`), wire a `DATABASE_URL` convention into `.env.example`, add a CI
-  step that runs migrations against a disposable container and fails if the
-  resulting `schema.sql` differs from the committed one.
-- AI: add squawk as a CI lint over migration files once the migration directory
-  exists. Its parser targets PostgreSQL 17 syntax; expect gaps on 18-only DDL.
-- Human: the migration file itself.
+- [x] AI (2026-12-18): dbmate runs from the Compose `tools` profile, wrapped by
+  `./bw db migrate|status|reset`, `./bw dev api` and `./bw gen db migration`.
+  No `DATABASE_URL` in `.env`; the Compose default is the only copy.
+- [x] AI (2026-12-18): drift check inside the pgTAP harness, so it runs
+  locally with `./bw test db` and in CI's `db-tests` job: migrate a fresh
+  container, dump before pgTAP is installed, diff against the committed
+  `schema.sql`, fail with the diff. The dump has no owners or grants
+  (`--no-owner --no-privileges`), so ownership stays the sweep's job.
+- [ ] AI: add squawk as a CI lint over migration files. Its parser targets
+  PostgreSQL 17 syntax; expect gaps on 18-only DDL.
+- [x] Human (2026-12-18): `migrations/20261218215327_create_users.sql`.
 
 ### Done when
 
-- `pnpm db:migrate` against a fresh container creates the table and `schema.sql` reflects it.
-- Running it twice is a no-op.
+- [x] `./bw db migrate` against a fresh container creates the table and
+  `schema.sql` reflects it (verified by `./bw db reset`).
+- [x] Running it twice is a no-op.
 
 ## 2. Roles, bootstrap, and the first database tests
 
@@ -135,15 +173,36 @@ Decisions worth keeping go in `docs/decisions/`.
   authentication method differs: passwords locally, IAM as the candidate on
   Cloud SQL. Nobody runs IAM locally; the Auth Proxy with personal Google
   credentials is how a laptop reaches stage.
+- [x] Extensions are installed by migrations (2026-12-18). `owner` gets
+  CREATE on the database, which permits creating schemas and installing
+  trusted extensions and nothing else. `citext` (and `moddatetime`, if ever
+  used) are trusted. Why: extension lifecycle then lives in migration history,
+  `schema.sql` and `migrations/` agree, and a fresh database is reproducible
+  from `init.sql` plus `migrations/` alone. Rejected: installing from the
+  run-once bootstrap as superuser, which hides the dependency from
+  `schema.sql` and forces the forward-only-roles mechanism the first time a
+  second extension is needed. Facts: a trusted extension's objects are owned
+  by the bootstrap superuser regardless of who installs it, so the right
+  assertion is that `pg_extension` lists it, not who owns its functions.
+  Assumption to verify on the first staging instance: Cloud SQL lets a role
+  with CREATE on the database install a trusted, allowlisted extension
+  without `cloudsqlsuperuser`. If not, fall back to the bootstrap option.
+  Tests to write first: `application`, `write`, `readonly` cannot
+  `CREATE EXTENSION`; `owner` can; after migrations `pg_extension` lists
+  `citext`. Not installed yet; failing tests come first.
 - [ ] Least-privilege leftovers, decided to leave for now and assert in tests:
   PUBLIC keeps USAGE on the `public` schema (`=U` in `\dn+`); PUBLIC keeps
   CONNECT on the `postgres` and `template1` databases (tools such as `dbmate
   create`, `createdb`, and the Terraform provider connect to `postgres`, and
   Cloud SQL will not let you remove it). TEMPORARY is granted to `write`, not
   `readonly`.
-- [ ] The test harness: pgTAP, plain SQL run from Jest, or something else. Where
-  tests live, how they get a fresh database, how they connect as different
-  roles.
+- [x] The test harness (2026-12-18): pgTAP, run by `pg_prove --runtests`
+  inside a throwaway container built from `packages/db/docker/Dockerfile`
+  (`docker-compose.test.yml`, `scripts/test.sh`, `./bw test db`). Tests are
+  `test_*` functions in `tests/*.sql`; the prelude starts every test as
+  `readonly` and each test switches to the role it is about. Connection
+  facts (can a login authenticate) are still untested and would need a
+  harness outside the database; see below.
   - Each assertion names the role it runs as. Anything about who may read or
     write runs as a non-owner; schema-shape tests can run as `migrator`.
   - Discriminator found while testing by hand: catalog facts and `SET ROLE`
@@ -156,8 +215,9 @@ Decisions worth keeping go in `docs/decisions/`.
     versions go red. A test that has never failed has proven nothing.
   - pgTAP needs `CREATE EXTENSION` in the container (init script candidate).
     `down -v` takes seconds; note how long a run takes as the suite grows.
-- [ ] The role tests. One line each; decide later which to implement and where.
-  Verified by hand on 2026-12-18 unless marked (unchecked).
+- [x] The role tests (2026-12-18). Checked items are implemented in
+  `tests/*.sql` and red-checked; unchecked items are verified by hand only
+  or need a connection-level harness.
 
   Schema changes
   - [x] `application` cannot create a table. `migrator` cannot either without
@@ -178,13 +238,14 @@ Decisions worth keeping go in `docs/decisions/`.
   - [x] A sequence created after the roles exist: `readonly` can `currval`, cannot
     `nextval`; `write` can `nextval` and `setval`. The test found `readonly`
     could `nextval` (USAGE permits it); `init.sql` now grants SELECT only.
-  - `schema_migrations` is owned by `owner` after the first `dbmate up`.
-    (unchecked; proves the connection-string role switch works)
+  - [x] `schema_migrations` is owned by `owner` after the first migrate.
+    (the ownership sweep covers it now that the harness runs migrations;
+    also confirmed by hand on the dev container after `./bw db reset`)
 
   Ownership
   - [x] Every table in `public` is owned by `owner`. (`tests/ownership.sql`;
-    vacuous until migrations load into the harness, pgTAP's own relations
-    excluded)
+    sees `users` and `schema_migrations` now that the harness migrates;
+    pgTAP's own relations excluded)
   - [x] Every sequence in `public` is owned by `owner`.
 
   Connecting
@@ -206,6 +267,25 @@ Decisions worth keeping go in `docs/decisions/`.
   - [x] `readonly` cannot create a temp table; `write` can.
   - [x] PUBLIC keeps USAGE on `public`, by decision; only `owner` (and the
     schema owner `pg_database_owner`) has CREATE.
+  - [x] CREATE on the database is held by `owner` and the bootstrap superuser
+    only; `application`, `write`, `readonly`, `migrator` cannot
+    `CREATE EXTENSION`; `owner` can install a trusted one.
+    (`tests/database_grants.sql`; red-checked by revoking from `owner` and
+    by granting to `write`)
+
+  Users table (`tests/users_table.sql`, run as `write`)
+  - [x] `citext` is installed by the migrations.
+  - [x] Email is stored trimmed and lowercased on insert and on update;
+    uniqueness is case-insensitive and survives surrounding whitespace.
+  - [x] `updated_at` moves on a real change, stays put on a no-op update and
+    on an email update that normalises to the stored value (proves trigger
+    order `_a_` before `_zz_`).
+  - [x] `created_at = updated_at` on a fresh row; many rows with NULL
+    `auth_id` coexist; non-null `auth_id` is unique; `ORDER BY id` is
+    insertion order.
+  - [x] `normalize_email()` and `set_updated_at()` work on a scratch table,
+    so they are reusable by column name. Red-checked by disabling the
+    trigger and by flipping trigger order.
 
   Bootstrap
   - Running the init SQL a second time against the same cluster fails on the
@@ -225,14 +305,16 @@ Decisions worth keeping go in `docs/decisions/`.
 
 ### Build
 
-- AI: disposable-database plumbing for the harness once you have chosen it (container lifecycle, connection helpers, CI job).
-- Human: role definitions, bootstrap mechanism, test cases and assertions.
-- Human (done 2026-12-18): local roles and bootstrap, verified by hand.
+- [x] AI (2026-12-18): disposable-database plumbing (`docker-compose.test.yml`,
+  `scripts/test.sh`, pgTAP image, CI `db-tests` job, migrate and drift steps).
+- [x] Human (2026-12-18): role definitions, bootstrap, role tests. Users table
+  tests delegated and reviewed.
 
 ### Done when
 
-- Tests prove the app role cannot change schema and can use a newly migrated table.
-- You can explain who owns the users table and why that matters for RLS.
+- [x] Tests prove the app role cannot change schema and can use a newly
+  migrated table.
+- [ ] You can explain who owns the users table and why that matters for RLS.
 
 ## 3. Generated types with Kanel
 
@@ -321,6 +403,9 @@ not lost.
 ## Parking lot (raised, not yet needed)
 
 - Does dbmate take a lock against concurrent `up` runs? Test it locally with two invocations.
+- Connection-level tests (logins authenticate, `NOLOGIN` roles are refused) need a harness that opens connections from outside the database; revisit when the API has a `pg` pool to borrow.
+- The ownership sweep covers relations only. Decide whether functions and types should be swept too now that migrations create them (extension-owned objects would need excluding).
+- `schema.sql` is tied to dbmate 2.39 and `pg_dump` 18.7 (the `\restrict` header and version comment). Bumping either is a known regenerate, not drift.
 - `CREATE INDEX CONCURRENTLY` and `transaction:false`: revisit when the first index is added.
 - Backfills as batched jobs, then `ADD CONSTRAINT ... NOT VALID` + `VALIDATE CONSTRAINT`.
 - Cloud SQL extension allowlist and config defaults differ from the stock image.

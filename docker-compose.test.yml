@@ -32,3 +32,23 @@ services:
       interval: 1s
       timeout: 3s
       retries: 30
+
+  # Applies packages/db/migrations to the test database before the tests
+  # load, connecting exactly as production will: as migrator, switched to
+  # owner, and then dumps the result for the schema.sql drift check.
+  # Migrations are mounted read-only and the automatic dump is off, so a
+  # test run can never rewrite packages/db/schema.sql.
+  dbmate:
+    image: ghcr.io/amacneil/dbmate:2.39
+    working_dir: /
+    volumes:
+      - ./packages/db/migrations:/db/migrations:ro
+      # Where the drift check writes its fresh dump; scripts/test.sh points
+      # this at a temporary directory. Never packages/db itself.
+      - ${SCHEMA_DUMP_DIR:-/tmp/bandwich-test-schema}:/out
+    environment:
+      DATABASE_URL: postgres://migrator:${MIGRATOR_PASSWORD:-migrator}@postgres:5432/${POSTGRES_DB:-bandwich}?sslmode=disable&options=--role%3Downer
+      DBMATE_NO_DUMP_SCHEMA: 'true'
+    depends_on:
+      postgres:
+        condition: service_healthy

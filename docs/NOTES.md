@@ -27,9 +27,9 @@
   - authorization enforcement point and how caller identity reaches PostgreSQL
 - DB access layer (human-owned)
   - raw SQL
-  - migrations: find a migration tool; deployment ordering
+  - migrations: dbmate, forward only, separate deploy step (done; docs/TODO.md step 1)
   - connection pooling strategy (db-f1-micro limit ~25 connections)
-  - database role layout: application vs migrations
+  - database role layout: done, docs/decisions/0002-database-roles.md
 - observability
   - mobile side not important
   - backend? Cloud Logging, error reporting
@@ -37,13 +37,15 @@
 - mock DB data (human-owned)
   - deterministic fixtures for tests vs volume for performance experiments
 - environments: dev (local Docker), staging, production; preview channels
-- determine how DB is developed and deployed (hosting decided in ADR 0001)
-- determine DB testing tools and test boundary for RLS coverage (human-owned)
+- determine how DB is developed and deployed (hosting decided in ADR 0001;
+  local workflow decided, docs/TODO.md step 1; deploy pipeline open)
+- determine DB testing tools and test boundary for RLS coverage (human-owned;
+  pgTAP in a throwaway container, docs/TODO.md step 2; RLS itself not started)
 
 
 - DB migrations
-  - dbmate
-  - squawk for SQL linting on CI
+  - dbmate (done; `./bw db migrate|status|reset`, `./bw gen db migration`)
+  - squawk for SQL linting on CI (open)
   - Kenel to generate table types from DB (useful for populating mock data)
     - kenel-zod can help create Zod from DB types. might allow us to
       create zod validation for data getting passed to DB

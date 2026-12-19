@@ -9,13 +9,22 @@
 #   1. starts docker-compose.test.yml under its own Compose project, on an
 #      empty tmpfs data directory, so initdb and the role bootstrap run from
 #      scratch and a broken init.sql fails the suite;
-#   2. creates the pgtap extension, loads tests/_prelude.sql, then loads the
+#   2. applies packages/db/migrations with dbmate, connecting as migrator
+#      switched to owner, the same way production will. A migration that
+#      fails fails the suite;
+#   3. dumps the migrated schema and diffs it against the committed
+#      packages/db/schema.sql. A difference means a migration changed
+#      without `./bw db migrate` regenerating the file, a migration was
+#      edited after it was applied locally, or the schema was changed by
+#      hand. This runs before pgTAP is installed so pgTAP's own objects
+#      never appear in the dump;
+#   4. creates the pgtap extension, loads tests/_prelude.sql, then loads the
 #      test files, all as the compose superuser. Test files only define
 #      test_* functions; the prelude defines what every test shares;
-#   3. runs `pg_prove --runtests`, which calls pgTAP's runtests() once over
+#   5. runs `pg_prove --runtests`, which calls pgTAP's runtests() once over
 #      every loaded function, connecting as $PGTAP_USER (default: the compose
 #      superuser);
-#   4. tears the project down, even if the tests failed.
+#   6. tears the project down, even if the tests failed.
 #
 # Nothing is wrapped in a transaction: the database is destroyed after the
 # run, and runtests() rolls each test back in its own subtransaction.
@@ -52,18 +61,42 @@ if [ "${#files[@]}" -eq 0 ]; then
   done
 fi
 
+# The dbmate service mounts this at /out for the drift check's dump.
+SCHEMA_DUMP_DIR=$(mktemp -d)
+export SCHEMA_DUMP_DIR
+
 cleanup() {
   "${COMPOSE[@]}" down --remove-orphans --timeout 1 >/dev/null 2>&1 || true
+  rm -rf "$SCHEMA_DUMP_DIR"
 }
 trap cleanup EXIT
 
 started=$(date +%s)
-if ! "${COMPOSE[@]}" up -d --wait --quiet-pull; then
+if ! "${COMPOSE[@]}" up -d --wait --quiet-pull postgres; then
   echo "test database failed to start; container logs follow" >&2
   "${COMPOSE[@]}" logs --no-log-prefix postgres >&2
   exit 1
 fi
 echo "test database ready in $(( $(date +%s) - started ))s" >&2
+
+# Migrations run before pgtap is installed, so the only objects they can see
+# are the ones the bootstrap created. `migrate` rather than `up`: the
+# database already exists, and the service disables the schema dump.
+echo "applying migrations" >&2
+"${COMPOSE[@]}" run --rm --quiet-pull dbmate migrate >&2
+
+echo "checking schema.sql against the migrated database" >&2
+"${COMPOSE[@]}" run --rm --quiet-pull dbmate --schema-file /out/schema.sql dump >/dev/null
+if ! diff -u packages/db/schema.sql "$SCHEMA_DUMP_DIR/schema.sql"; then
+  cat >&2 <<'MSG'
+
+packages/db/schema.sql does not match a fresh database built from the
+migrations (committed file on the left, fresh dump on the right).
+Regenerate it with `./bw db migrate` on a reset database and commit the
+result, or fix the migration that caused the difference.
+MSG
+  exit 1
+fi
 
 psql_super() {
   "${COMPOSE[@]}" exec -T postgres \

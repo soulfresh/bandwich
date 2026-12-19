@@ -76,6 +76,18 @@ tooling (`dbmate create`, `createdb`, the Terraform provider) connects to
 `postgres`. Cloud SQL does not allow removing it. Both are to be asserted
 in tests so the decision is visible.
 
+## Amendment: extensions (2026-12-18)
+
+`owner` also holds CREATE on the database. That privilege permits creating
+schemas and installing trusted extensions, nothing more. Migrations install
+extensions, so their lifecycle is in migration history and `schema.sql`
+stays reproducible from `init.sql` plus `migrations/`. A trusted
+extension's objects are owned by the bootstrap superuser whoever installs
+it, so the ownership sweep is unaffected and the test is for presence in
+`pg_extension`. Assumption to confirm on Cloud SQL: a non-`cloudsqlsuperuser`
+role with CREATE on the database can install an allowlisted trusted
+extension. See `docs/TODO.md`, step 2.
+
 ## Open
 
 - Bootstrap on Cloud SQL: logins via Terraform (password or IAM), groups

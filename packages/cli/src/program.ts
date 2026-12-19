@@ -1,11 +1,14 @@
 import { styleText } from 'node:util';
 import { Command } from 'commander';
+import { registerDb } from './commands/db.ts';
+import { registerDev } from './commands/dev.ts';
+import { registerGenerate } from './commands/generate.ts';
 import { registerTest } from './commands/test.ts';
 
 export function createProgram(repoRoot: string): Command {
   const program = new Command()
     .name('bw')
-    .description('Bandwich project CLI: the common tasks, in one discoverable place.')
+    .description('Bandwich project CLI: grab a bite!')
     .showHelpAfterError()
     // Commander strips these when stdout is not a colour terminal.
     .configureHelp({
@@ -16,5 +19,8 @@ export function createProgram(repoRoot: string): Command {
       styleArgumentText: (s) => styleText('green', s),
     });
   registerTest(program, repoRoot);
+  registerGenerate(program, repoRoot);
+  registerDb(program, repoRoot);
+  registerDev(program, repoRoot);
   return program;
 }
