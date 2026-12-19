@@ -26,7 +26,7 @@ services:
     volumes:
       - ./packages/db:/db
     environment:
-      DATABASE_URL: postgres://migrator:${MIGRATOR_PASSWORD:-bandwich}@postgres:${POSTGRES_PORT:-5432}/${POSTGRES_DB:-bandwich}?sslmode=disable&options=-c%20role%3Downer
+      DATABASE_URL: postgres://migrator:${MIGRATOR_PASSWORD:-migrator}@postgres:5432/${POSTGRES_DB:-bandwich}?sslmode=disable&options=--role%3Downer
     depends_on:
       postgres:
         condition: service_healthy

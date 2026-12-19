@@ -37,9 +37,21 @@ unless explicitly delegated for a specific task.
 
 ## Local Postgres
 
-    docker compose up -d   # from the repo root; .env is optional
+    ./bw db migrate   # start postgres if needed, apply pending migrations, write schema.sql
+    ./bw db status    # applied and pending migrations
+    ./bw db reset     # wipe the data volume (roles bootstrap reruns), migrate from scratch
+    ./bw dev api      # the above migrate, then the API and client watchers
+    ./bw gen db migration <snake_case_name>   # new empty migration file
+
+Or by hand, from the repo root (`.env` is optional):
+
+    docker compose up -d
     docker compose ps
     docker compose down -v # reset: wipes the data volume so init runs again
+
+Migrations are never applied on container start. `schema.sql` is written
+only by a developer's `migrate` and is committed alongside the migration
+that changed it; the test harness and production run with the dump off.
 
 `docker-entrypoint-initdb.d/init.sh` runs `sql/init.sql` once, on an empty
 data volume, as the compose superuser, in a single transaction. It creates

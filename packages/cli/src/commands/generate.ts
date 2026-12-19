@@ -1,6 +1,5 @@
-import { spawnSync } from 'node:child_process';
 import type { Command } from 'commander';
-import type { Invocation } from './test.ts';
+import { dbmate, runSteps, type Invocation } from './run.ts';
 
 /**
  * Migration names become part of the file name dbmate creates
@@ -20,16 +19,7 @@ export function buildMigrationInvocation(name: string): Invocation {
       `migration name "${name}" must be snake_case: lowercase letters, digits and underscores, starting with a letter (e.g. create_users)`,
     );
   }
-  return { command: 'docker', args: ['compose', 'run', '--rm', 'dbmate', 'new', name] };
-}
-
-function run(invocation: Invocation, repoRoot: string): void {
-  const result = spawnSync(invocation.command, invocation.args, {
-    cwd: repoRoot,
-    stdio: 'inherit',
-  });
-  if (result.error) throw result.error;
-  process.exitCode = result.status ?? 1;
+  return dbmate('new', name);
 }
 
 export function registerGenerate(program: Command, repoRoot: string): void {
@@ -57,6 +47,6 @@ Examples:
       } catch (e) {
         this.error((e as Error).message);
       }
-      run(invocation, repoRoot);
+      runSteps([invocation], repoRoot);
     });
 }

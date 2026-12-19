@@ -1,5 +1,7 @@
 import { styleText } from 'node:util';
 import { Command } from 'commander';
+import { registerDb } from './commands/db.ts';
+import { registerDev } from './commands/dev.ts';
 import { registerGenerate } from './commands/generate.ts';
 import { registerTest } from './commands/test.ts';
 
@@ -18,5 +20,7 @@ export function createProgram(repoRoot: string): Command {
     });
   registerTest(program, repoRoot);
   registerGenerate(program, repoRoot);
+  registerDb(program, repoRoot);
+  registerDev(program, repoRoot);
   return program;
 }

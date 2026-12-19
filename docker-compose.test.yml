@@ -43,7 +43,7 @@ services:
     volumes:
       - ./packages/db/migrations:/db/migrations:ro
     environment:
-      DATABASE_URL: postgres://migrator:${MIGRATOR_PASSWORD:-migrator}@postgres:5432/${POSTGRES_DB:-bandwich}?sslmode=disable&options=-c%20role%3Downer
+      DATABASE_URL: postgres://migrator:${MIGRATOR_PASSWORD:-migrator}@postgres:5432/${POSTGRES_DB:-bandwich}?sslmode=disable&options=--role%3Downer
       DBMATE_NO_DUMP_SCHEMA: 'true'
     depends_on:
       postgres:

@@ -80,11 +80,23 @@ Decisions worth keeping go in `docs/decisions/`.
   and per-schema grants to maintain. Not worth it for one application with
   no second namespace in sight. `ALTER TABLE ... SET SCHEMA` plus redoing
   the grants is the path if that changes.
-- [ ] Switch the dbmate `DATABASE_URL` in `docker-compose.yml` from the
-  superuser to `migrator` with `options=-c role=owner`. Verify with `SELECT
-  current_user, session_user` through dbmate and by checking that
-  `schema_migrations` is owned by `owner` after the first `up`. Fallback if
-  the driver mangles the option: `ALTER ROLE migrator SET role = owner`.
+- [x] dbmate connects as `migrator` with `options=--role%3Downer` (2026-12-18).
+  Verified: `current_user=owner, session_user=migrator` through libpq, and
+  `schema_migrations` and `users` are owned by `owner` after `migrate`.
+  Finding: the `-c role=owner` spelling works for the Go driver but breaks
+  `pg_dump`, because dbmate re-encodes the URL's space as `+` and libpq
+  reports an unrecognized parameter `+role`. The server accepts the
+  space-free `--name=value` form for startup options, so that is what both
+  Compose files use. The `ALTER ROLE migrator SET role = owner` fallback was
+  not needed.
+- [x] Local workflow (2026-12-18): `./bw db migrate|status|reset` wrap dbmate
+  in the Compose tools profile; `./bw dev api` starts postgres, migrates,
+  then runs the API. Migrations are never run on container start: that
+  couples two lifecycles the deploy keeps separate, applies half-written
+  files on unrelated restarts, and churns `schema.sql` from a process
+  nobody invoked. `schema.sql` is written only by a developer's `migrate`
+  and lands in the same commit as the migration; the harness and
+  production run with the dump off.
 
 ### Learn
 

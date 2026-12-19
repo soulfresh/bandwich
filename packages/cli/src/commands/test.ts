@@ -1,13 +1,8 @@
-import { spawnSync } from 'node:child_process';
 import type { Command } from 'commander';
+import { runSteps, type Invocation } from './run.ts';
 
 export interface TestOptions {
   quiet?: boolean;
-}
-
-export interface Invocation {
-  command: string;
-  args: string[];
 }
 
 const DB_RUNNER = 'packages/db/scripts/test.sh';
@@ -110,9 +105,6 @@ Examples:
   ./bw test db roles --timer   extra flags go to pg_prove`,
     )
     .action((pkg: string | undefined, args: string[], options: TestOptions) => {
-      const { command, args: cmdArgs } = buildTestInvocation(pkg, args, options);
-      const result = spawnSync(command, cmdArgs, { cwd: repoRoot, stdio: 'inherit' });
-      if (result.error) throw result.error;
-      process.exitCode = result.status ?? 1;
+      runSteps([buildTestInvocation(pkg, args, options)], repoRoot);
     });
 }
