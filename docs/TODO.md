@@ -441,6 +441,7 @@ not lost.
 - Environments: dev (local Docker), staging, production; preview channels.
 - Observability: Cloud Logging and error reporting for the API; database monitoring undecided; mobile side not important.
 - Testing: no end-to-end suite.
+- Imports: one style for relative imports instead of three (`.js` in packages compiled to `dist/`, `.ts` in packages Node runs directly, none in bundled packages). Plan: write `.ts` everywhere Node runs the code and turn on TypeScript's `rewriteRelativeImportExtensions` for the compiled packages (`types`, `fixtures`, `api-client`, `api`). Also covers: Kanel's generated imports (`tsModuleFormat`/`importsExtension` in `packages/types/kanel.config.cjs`, regenerate, drift check), the Jest preset's `.js`-stripping `moduleNameMapper`, the `tsx` watcher in `pnpm dev:api`, and the "Node packages import with `.js`" line in `docs/conventions.md`. Check whether Metro accepts `.ts` imports, which would make the bundled packages match too.
 
 ## Parking lot (raised, not yet needed)
 
