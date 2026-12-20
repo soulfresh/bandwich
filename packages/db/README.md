@@ -127,6 +127,28 @@ Check the result as the superuser with `\du`, `\drg`, `\l`, `\dn+ public`:
 
     docker compose exec postgres psql -U bandwich -d bandwich
 
+## Seeding (TypeScript)
+
+    pnpm build                                    # fixtures and types are imported from dist
+    pnpm --filter @bandwich/db seed               # 20 users, different every run
+    pnpm --filter @bandwich/db seed -- --user-count 100 --seed 42   # repeatable
+
+`seed/` is TypeScript run directly by Node 26 (type stripping, no build), with
+the `pg` driver (2026-12-19). It connects as `application` to the dev
+database (defaults match `docker-compose.yml`, the root `.env` overrides
+them, `SEED_DATABASE_URL` replaces the whole connection string), builds
+users with `@bandwich/fixtures`, and hands them to the insert functions.
+
+- `index.ts`, `args.ts`, `connection.ts`: wiring, argument parsing and the
+  connection string. AI-maintained, unit-tested with Jest.
+- `users.ts`: **human-owned.** The insert path, its SQL, batching,
+  transaction scope, and rerun behaviour. A stub until written.
+
+Fixture emails are `first.last.N@example.com` with a per-process counter
+`N`, so they never collide within a run. With `--seed`, a second run
+produces the same emails again; what a rerun should do is the insert
+path's decision.
+
 ## Database tests (pgTAP)
 
     ./bw test db                        # every tests/*.sql, verbose
