@@ -88,6 +88,12 @@ describe('newUserFactory', () => {
     expect(newUserFactory.invited().build().auth_id).toBeNull();
   });
 
+  test('withoutLastName() builds a user with no last name, and traits combine', () => {
+    const user = newUserFactory.invited().withoutLastName().build();
+    expect(user.last_name).toBeNull();
+    expect(user.auth_id).toBeNull();
+  });
+
   test('builds values the generated initializer schema accepts', () => {
     expect(() => usersInitializer.parse(newUserFactory.build())).not.toThrow();
     expect(() => usersInitializer.parse(newUserFactory.invited().build())).not.toThrow();
@@ -111,6 +117,10 @@ describe('userFactory', () => {
 
   test('invited() builds a row with no auth id', () => {
     expect(userFactory.invited().build().auth_id).toBeNull();
+  });
+
+  test('withoutLastName() builds a row with no last name', () => {
+    expect(userFactory.withoutLastName().build().last_name).toBeNull();
   });
 
   test('builds values the generated row schema accepts', () => {

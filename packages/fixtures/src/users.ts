@@ -42,12 +42,22 @@ export class NewUserFactory extends Factory<UsersInitializer> {
   invited() {
     return this.params({ auth_id: null });
   }
+
+  /** A user with no last name. */
+  withoutLastName() {
+    return this.params({ last_name: null });
+  }
 }
 
 export class UserFactory extends Factory<Users> {
   /** A user who has been invited but has not signed up: no auth id yet. */
   invited() {
     return this.params({ auth_id: null });
+  }
+
+  /** A user with no last name. */
+  withoutLastName() {
+    return this.params({ last_name: null });
   }
 }
 
