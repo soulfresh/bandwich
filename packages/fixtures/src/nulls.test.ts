@@ -1,5 +1,5 @@
 import { users, usersInitializer } from '@bandwich/types';
-import { nullCombinations, nullableKeys, randomNulls } from './nulls.js';
+import { nullCombinations, nullableKeys, randomNulls, type NullRates } from './nulls.js';
 import { seedFixtures } from './seed.js';
 import { newUserFactory } from './users.js';
 
@@ -51,24 +51,41 @@ describe('nullCombinations', () => {
 });
 
 describe('randomNulls', () => {
-  test('a rate of 0 nulls nothing and a rate of 1 nulls every nullable column', () => {
-    expect(randomNulls(schema, 0)).toEqual({});
-    expect(randomNulls(schema, 1)).toEqual({ a: null, c: null });
+  type Row = { a: string | null; b: string; c: number | null };
+
+  test('nulls each column at its own rate', () => {
+    expect(randomNulls<Row>({ a: 0, c: 1 })).toEqual({ c: null });
+    expect(randomNulls<Row>({ a: 1, c: 0 })).toEqual({ a: null });
   });
 
   test('is repeatable under seedFixtures', () => {
+    const rates = { a: 0.5, c: 0.5 };
     seedFixtures(3);
-    const first = Array.from({ length: 20 }, () => randomNulls(schema, 0.5));
+    const first = Array.from({ length: 20 }, () => randomNulls<Row>(rates));
     seedFixtures(3);
-    const second = Array.from({ length: 20 }, () => randomNulls(schema, 0.5));
+    const second = Array.from({ length: 20 }, () => randomNulls<Row>(rates));
     expect(second).toEqual(first);
   });
 
-  test('nulls a column about as often as the rate says', () => {
+  test('nulls each column about as often as its rate says', () => {
     seedFixtures(11);
-    const draws = Array.from({ length: 2000 }, () => randomNulls(schema, 0.25));
-    const nulledA = draws.filter((d) => 'a' in d).length / draws.length;
-    expect(nulledA).toBeGreaterThan(0.2);
-    expect(nulledA).toBeLessThan(0.3);
+    const draws = Array.from({ length: 4000 }, () => randomNulls<Row>({ a: 0.2, c: 0.6 }));
+    const share = (key: string) => draws.filter((d) => key in d).length / draws.length;
+    expect(share('a')).toBeGreaterThan(0.17);
+    expect(share('a')).toBeLessThan(0.23);
+    expect(share('c')).toBeGreaterThan(0.56);
+    expect(share('c')).toBeLessThan(0.64);
+  });
+
+  test.each([-0.1, 1.1, Number.NaN])('rejects a rate outside 0 to 1: %p', (rate) => {
+    expect(() => randomNulls<Row>({ a: rate, c: 0 })).toThrow(RangeError);
+  });
+
+  test('NullRates requires a rate for every nullable column and allows no others', () => {
+    // @ts-expect-error every nullable column needs a rate
+    const missing: NullRates<Row> = { a: 0.1 };
+    // @ts-expect-error only nullable columns can have a rate
+    const notNullable: NullRates<Row> = { a: 0.1, b: 0.2, c: 0.3 };
+    expect([missing, notNullable]).toHaveLength(2);
   });
 });

@@ -1,6 +1,7 @@
 import { faker } from '@faker-js/faker';
 import type { Users, UsersId, UsersInitializer } from '@bandwich/types';
 import { Factory } from 'fishery';
+import type { Profile } from './nulls.js';
 import { nextSequence } from './sequence.js';
 
 /** Lower-case letters and digits only, so any name makes a valid email local part. */
@@ -36,6 +37,22 @@ function personFields(params: { first_name?: string | null; last_name?: string |
     auth_id: faker.string.alphanumeric(28) as string | null,
   };
 }
+
+/**
+ * What real users look like, shared by both factories. Used for random
+ * seed data, not by `build()`: factories build fully populated users and
+ * tests opt into nulls with traits.
+ */
+export const userProfile = {
+  nullRates: {
+    // Invited but not signed up yet.
+    auth_id: 0.3,
+    // Becoming NOT NULL: delete this line once the migration lands and the
+    // types are regenerated (it will then fail the typecheck).
+    first_name: 0,
+    last_name: 0.2,
+  },
+} satisfies Profile<UsersInitializer>;
 
 export class NewUserFactory extends Factory<UsersInitializer> {
   /** A user who has been invited but has not signed up: no auth id yet. */

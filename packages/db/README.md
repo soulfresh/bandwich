@@ -150,7 +150,7 @@ users with `@bandwich/fixtures`, and hands them to the insert functions.
 - `index.ts`, `args.ts`, `connection.ts`: wiring, argument parsing and the
   connection string. AI-maintained, unit-tested with Jest.
 - `plan-users.ts`: decides which users to seed, and `USER_SEED`, the
-  knobs to tune (minimum count, filler null rate, combination warning).
+  knobs to tune (minimum count, combination warning).
   AI-maintained, unit-tested.
 - `users.local.ts` (git-ignored): you, your band, anyone who should always
   exist, as partial users; the factory fills in unset fields. Copy
@@ -164,7 +164,8 @@ Users are seeded in three groups, in order:
    (`nullCombinations` in `@bandwich/fixtures`), read from the generated
    schema: a migration that makes a column `NOT NULL` removes its
    combinations once the types are regenerated.
-3. Random filler, each nullable column null at `USER_SEED.fillerNullRate`.
+3. Random filler, each nullable column null at its rate in `userProfile`
+   (`@bandwich/fixtures`, beside the factories).
 
 Without `--user-count` the count is groups 1 and 2, at least
 `USER_SEED.minUsers`. `--user-count` sets the total; a smaller count drops

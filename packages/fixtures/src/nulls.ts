@@ -44,14 +44,30 @@ export function nullCombinations<T>(schema: ObjectSchema<T>): NullOverride<T>[] 
 }
 
 /**
- * An override that sets each nullable column to null with probability
- * `rate`, drawn from the shared Faker, so it is repeatable after
- * `seedFixtures()`. For realistic filler data, not for tests: a test should
- * name the state it needs with a trait such as `invited()`.
+ * How often each nullable column of `T` is null in realistic data, from 0
+ * to 1. Every nullable column needs a rate and no other column may have
+ * one: a migration that adds a nullable column, or makes one NOT NULL,
+ * fails the typecheck until the rates are updated.
  */
-export function randomNulls<T>(schema: ObjectSchema<T>, rate: number): NullOverride<T> {
+export type NullRates<T> = { [K in keyof NullOverride<T>]-?: number };
+
+/** What realistic rows of `T` look like. Grows as seeding other tables needs more. */
+export interface Profile<T> {
+  nullRates: NullRates<T>;
+}
+
+/**
+ * An override that sets each column to null with its own probability,
+ * drawn from the shared Faker, so it is repeatable after `seedFixtures()`.
+ * For realistic filler data, not for tests: a test should name the state it
+ * needs with a trait such as `invited()`.
+ */
+export function randomNulls<T>(rates: NullRates<T>): NullOverride<T> {
   const combo: NullOverride<T> = {};
-  for (const key of nullableKeys(schema)) {
+  for (const [key, rate] of Object.entries(rates) as [keyof NullOverride<T>, number][]) {
+    if (!(rate >= 0 && rate <= 1)) {
+      throw new RangeError(`null rate for ${String(key)} must be between 0 and 1, got ${rate}`);
+    }
     if (faker.datatype.boolean({ probability: rate })) combo[key] = null;
   }
   return combo;

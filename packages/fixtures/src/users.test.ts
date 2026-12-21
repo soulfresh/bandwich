@@ -1,5 +1,6 @@
 import { usersInitializer, users } from '@bandwich/types';
-import { newUserFactory, userFactory } from './users.js';
+import { nullableKeys } from './nulls.js';
+import { newUserFactory, userFactory, userProfile } from './users.js';
 import { seedFixtures } from './seed.js';
 
 describe('newUserFactory', () => {
@@ -125,6 +126,21 @@ describe('userFactory', () => {
 
   test('builds values the generated row schema accepts', () => {
     expect(() => users.parse(userFactory.build())).not.toThrow();
+  });
+});
+
+describe('userProfile', () => {
+  test('null rates are probabilities', () => {
+    for (const rate of Object.values(userProfile.nullRates)) {
+      expect(rate).toBeGreaterThanOrEqual(0);
+      expect(rate).toBeLessThanOrEqual(1);
+    }
+  });
+
+  test('has a null rate for every nullable column of the generated schema', () => {
+    expect(Object.keys(userProfile.nullRates).sort()).toEqual(
+      nullableKeys(usersInitializer).sort(),
+    );
   });
 });
 

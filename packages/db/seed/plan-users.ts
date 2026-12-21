@@ -1,14 +1,14 @@
 import type { UsersInitializer } from '@bandwich/types';
 
 /**
- * Tuning for the dev seed's users. Edit these rather than passing flags
- * every run; `--user-count` overrides the computed default.
+ * Tuning for how many users the dev seed creates. Edit these rather than
+ * passing flags every run; `--user-count` overrides the computed default.
+ * How often filler users have null columns is `userProfile` in
+ * @bandwich/fixtures, beside the factories.
  */
 export const USER_SEED = {
   /** The default count is never below this, so there is always random filler. */
   minUsers: 20,
-  /** Chance that a filler user has each nullable column set to null. */
-  fillerNullRate: 0.15,
   /** Warn when the null combinations pass this; consider pairwise instead. */
   warnAboveCombinations: 32,
 };

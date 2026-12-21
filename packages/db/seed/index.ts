@@ -12,7 +12,13 @@
  */
 import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { newUserFactory, nullCombinations, randomNulls, seedFixtures } from '@bandwich/fixtures';
+import {
+  newUserFactory,
+  nullCombinations,
+  randomNulls,
+  seedFixtures,
+  userProfile,
+} from '@bandwich/fixtures';
 import { usersInitializer } from '@bandwich/types';
 import pg from 'pg';
 import { parseSeedArgs } from './args.ts';
@@ -54,7 +60,7 @@ const plan = planUsers({
       minUsers: USER_SEED.minUsers,
     }),
   factory: newUserFactory,
-  filler: () => randomNulls(usersInitializer, USER_SEED.fillerNullRate),
+  filler: () => randomNulls(userProfile.nullRates),
 });
 if (plan.dropped.named > 0 || plan.dropped.combinations > 0) {
   console.warn(
