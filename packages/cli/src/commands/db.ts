@@ -114,7 +114,10 @@ export function registerDb(program: Command, repoRoot: string): void {
 
   db.command('seed')
     .description('insert generated data into the dev database (same data every run by default)')
-    .option('--user-count <n>', 'how many users to generate (default: 20)')
+    .option(
+      '--user-count <n>',
+      'users in all (default: named + one per null combination, at least 20)',
+    )
     .option('--seed <n>', `seed for the generated data (default: ${DEFAULT_SEED})`)
     .action((options: SeedOptions) => runSteps(buildSeedInvocations(options), repoRoot));
 

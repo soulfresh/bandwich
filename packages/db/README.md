@@ -131,7 +131,7 @@ Check the result as the superuser with `\du`, `\drg`, `\l`, `\dn+ public`:
 
 ## Seeding (TypeScript)
 
-    ./bw db seed                                # 20 users, seed 1: the same users every run
+    ./bw db seed                                # default count, seed 1: the same users every run
     ./bw db seed --user-count 100 --seed 42     # other counts and seeds
 
 `./bw db seed` starts PostgreSQL, builds the packages the seed imports from
@@ -149,13 +149,27 @@ users with `@bandwich/fixtures`, and hands them to the insert functions.
 
 - `index.ts`, `args.ts`, `connection.ts`: wiring, argument parsing and the
   connection string. AI-maintained, unit-tested with Jest.
-- `named-users.ts`: loads the users the seed always creates and fills
-  `--user-count` around them. AI-maintained, unit-tested.
+- `plan-users.ts`: decides which users to seed, and `USER_SEED`, the
+  knobs to tune (minimum count, filler null rate, combination warning).
+  AI-maintained, unit-tested.
 - `users.local.ts` (git-ignored): you, your band, anyone who should always
   exist, as partial users; the factory fills in unset fields. Copy
-  `users.example.ts` to start. Named users come first and count toward
-  `--user-count`; a smaller count keeps the first entries and warns. Dev
-  seeding only: tests build their own data.
+  `users.example.ts` to start. Dev seeding only: tests build their own
+  data.
+
+Users are seeded in three groups, in order:
+
+1. Named users from `users.local.ts`.
+2. One user per combination of null across the nullable `users` columns
+   (`nullCombinations` in `@bandwich/fixtures`), read from the generated
+   schema: a migration that makes a column `NOT NULL` removes its
+   combinations once the types are regenerated.
+3. Random filler, each nullable column null at `USER_SEED.fillerNullRate`.
+
+Without `--user-count` the count is groups 1 and 2, at least
+`USER_SEED.minUsers`. `--user-count` sets the total; a smaller count drops
+from the end (filler, then combinations, then named users) and warns.
+
 - `users.ts`: **human-owned.** The insert path, its SQL, batching,
   transaction scope, and rerun behaviour. A stub until written.
 

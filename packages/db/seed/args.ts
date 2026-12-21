@@ -1,8 +1,8 @@
 import { parseArgs } from 'node:util';
 
 export interface SeedArgs {
-  /** How many users the factories should generate. */
-  userCount: number;
+  /** How many users to seed in all; undefined means the computed default (see plan-users.ts). */
+  userCount: number | undefined;
   /** Fixed seed for repeatable data; undefined means different data every run. */
   seed: number | undefined;
 }
@@ -29,12 +29,15 @@ export function parseSeedArgs(argv: string[]): SeedArgs {
     strict: true,
     allowNegative: false,
     options: {
-      'user-count': { type: 'string', default: '20' },
+      'user-count': { type: 'string' },
       seed: { type: 'string' },
     },
   });
   return {
-    userCount: integer('--user-count', values['user-count'], 1),
+    userCount:
+      values['user-count'] === undefined
+        ? undefined
+        : integer('--user-count', values['user-count'], 1),
     seed: values.seed === undefined ? undefined : integer('--seed', values.seed, -Infinity),
   };
 }

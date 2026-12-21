@@ -1,8 +1,8 @@
 import { parseSeedArgs } from './args.ts';
 
 describe('parseSeedArgs', () => {
-  test('defaults to 20 users and no fixed seed', () => {
-    expect(parseSeedArgs([])).toEqual({ userCount: 20, seed: undefined });
+  test('leaves the user count and seed unset by default', () => {
+    expect(parseSeedArgs([])).toEqual({ userCount: undefined, seed: undefined });
   });
 
   test('reads the user count and the seed', () => {

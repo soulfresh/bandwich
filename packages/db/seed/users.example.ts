@@ -1,13 +1,14 @@
-import type { SeedUser } from './named-users.ts';
+import type { SeedUser } from './plan-users.ts';
 
 /**
  * Users the dev seed always creates, before the generated ones. Copy this
  * file to users.local.ts (git-ignored) and edit the copy; `./bw db seed`
  * reads users.local.ts if it exists and seeds only generated users if not.
  *
- * Fields you set are kept; the factory fills in the rest. `--user-count`
- * includes these users: a count smaller than this list keeps the first
- * entries and drops the rest. Dev seeding only; tests build their own data.
+ * Fields you set are kept; the factory fills in the rest. These users come
+ * first and count toward `--user-count`; a count smaller than this list
+ * keeps the first entries and drops the rest. Dev seeding only; tests
+ * build their own data.
  *
  * Everything here is made up. Real names, emails and Firebase uids belong
  * in users.local.ts only.
