@@ -47,9 +47,6 @@ export const userProfile = {
   nullRates: {
     // Invited but not signed up yet.
     auth_id: 0.3,
-    // Becoming NOT NULL: delete this line once the migration lands and the
-    // types are regenerated (it will then fail the typecheck).
-    first_name: 0,
     last_name: 0.2,
   },
 } satisfies Profile<UsersInitializer>;

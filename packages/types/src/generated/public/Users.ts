@@ -17,7 +17,7 @@ export default interface Users {
   /** Stored lower cased and trimmed; compared case-insensitively */
   email: string;
 
-  first_name: string | null;
+  first_name: string;
 
   last_name: string | null;
 
@@ -40,7 +40,7 @@ export interface UsersInitializer {
   /** Stored lower cased and trimmed; compared case-insensitively */
   email: string;
 
-  first_name?: string | null;
+  first_name: string;
 
   last_name?: string | null;
 
@@ -62,7 +62,7 @@ export interface UsersMutator {
   /** Stored lower cased and trimmed; compared case-insensitively */
   email?: string;
 
-  first_name?: string | null;
+  first_name?: string;
 
   last_name?: string | null;
 
@@ -77,7 +77,7 @@ export const users = z.object({
   id: usersId,
   auth_id: z.string().nullable(),
   email: z.string(),
-  first_name: z.string().nullable(),
+  first_name: z.string(),
   last_name: z.string().nullable(),
   created_at: z.date(),
   updated_at: z.date(),
@@ -87,7 +87,7 @@ export const usersInitializer = z.object({
   id: usersId.optional(),
   auth_id: z.string().optional().nullable(),
   email: z.string(),
-  first_name: z.string().optional().nullable(),
+  first_name: z.string(),
   last_name: z.string().optional().nullable(),
   created_at: z.date().optional(),
   updated_at: z.date().optional(),
@@ -97,7 +97,7 @@ export const usersMutator = z.object({
   id: usersId.optional(),
   auth_id: z.string().optional().nullable(),
   email: z.string().optional(),
-  first_name: z.string().optional().nullable(),
+  first_name: z.string().optional(),
   last_name: z.string().optional().nullable(),
   created_at: z.date().optional(),
   updated_at: z.date().optional(),

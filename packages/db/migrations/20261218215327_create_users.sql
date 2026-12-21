@@ -30,7 +30,7 @@ CREATE TABLE users (
   id UUID PRIMARY KEY DEFAULT uuidv7(),
   auth_id TEXT NULL UNIQUE,
   email CITEXT NOT NULL UNIQUE,
-  first_name TEXT NULL,
+  first_name TEXT NOT NULL,
   last_name TEXT NULL,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
