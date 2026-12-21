@@ -2,15 +2,37 @@ import type { Users, UsersInitializer } from '@bandwich/types';
 import type pg from 'pg';
 
 /**
- * HUMAN-OWNED (see CLAUDE.md and .claude/skills/db-boundary). The insert
- * path for seeding users: the SQL, how rows are batched (one statement per
- * row, a multi-row INSERT, COPY, ...), what is returned, and what happens on
- * a duplicate email or a second seed run. Change the signature if your
- * design needs a different one; index.ts is the only caller.
+ * Insert the given users into the database.
+ *
+ * @param client The client used to perform the query.
+ * @param users The list of users (without DB generated colummns)
+ *
+ * @returns Unordered users. There is no guarantee of the order of returned
+ * users. If you need them ordered, then you should match them using the
+ * `email` but ensure that your match is case-insensitive as the backend
+ * results will have been lower cased per the DB's requirements.
  */
 export async function insertUsers(
-  _client: pg.ClientBase,
-  _users: UsersInitializer[],
+  client: pg.ClientBase,
+  users: UsersInitializer[],
 ): Promise<Users[]> {
-  throw new Error('insertUsers is not implemented yet: packages/db/seed/users.ts');
+  const query = `
+    INSERT INTO users (
+      first_name, 
+      last_name, 
+      email, 
+      auth_id
+    )
+    SELECT * FROM UNNEST ($1::text[], $2::text[], $3::text[], $4::text[])
+    RETURNING *
+  `;
+
+  const result = await client.query<Users>(query, [
+    users.map((u) => u.first_name),
+    users.map((u) => u.last_name),
+    users.map((u) => u.email),
+    users.map((u) => u.auth_id),
+  ]);
+
+  return result.rows;
 }
