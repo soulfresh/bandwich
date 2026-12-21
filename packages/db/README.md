@@ -101,6 +101,8 @@ to the file so the transaction-only rules apply.
 
     ./bw db migrate   # start postgres if needed, apply pending migrations, write schema.sql
     ./bw db status    # applied and pending migrations
+    ./bw db psql      # psql as `application`; --user <role>, psql args after --
+    ./bw db seed      # insert generated data (same data every run; see Seeding)
     ./bw db reset     # wipe the data volume (roles bootstrap reruns), migrate from scratch
     ./bw dev api      # the above migrate, then the API and client watchers
     ./bw gen db migration <snake_case_name>   # new empty migration file
@@ -125,13 +127,19 @@ and then enforces the real mode.
 
 Check the result as the superuser with `\du`, `\drg`, `\l`, `\dn+ public`:
 
-    docker compose exec postgres psql -U bandwich -d bandwich
+    ./bw db psql --user bandwich
 
 ## Seeding (TypeScript)
 
-    pnpm build                                    # fixtures and types are imported from dist
-    pnpm --filter @bandwich/db seed               # 20 users, different every run
-    pnpm --filter @bandwich/db seed -- --user-count 100 --seed 42   # repeatable
+    ./bw db seed                                # 20 users, seed 1: the same users every run
+    ./bw db seed --user-count 100 --seed 42     # other counts and seeds
+
+`./bw db seed` starts PostgreSQL, builds the packages the seed imports from
+`dist` (`@bandwich/fixtures`, `@bandwich/types`), and runs
+`pnpm --filter @bandwich/db seed`. It does not migrate. Without `--seed`
+it uses seed 1, so the dev database gets the same users every time; the
+script on its own (`pnpm --filter @bandwich/db seed`) is random unless
+given `--seed`. A negative seed is written `--seed=-5`.
 
 `seed/` is TypeScript run directly by Node 26 (type stripping, no build), with
 the `pg` driver (2026-12-19). It connects as `application` to the dev
@@ -141,6 +149,13 @@ users with `@bandwich/fixtures`, and hands them to the insert functions.
 
 - `index.ts`, `args.ts`, `connection.ts`: wiring, argument parsing and the
   connection string. AI-maintained, unit-tested with Jest.
+- `named-users.ts`: loads the users the seed always creates and fills
+  `--user-count` around them. AI-maintained, unit-tested.
+- `users.local.ts` (git-ignored): you, your band, anyone who should always
+  exist, as partial users; the factory fills in unset fields. Copy
+  `users.example.ts` to start. Named users come first and count toward
+  `--user-count`; a smaller count keeps the first entries and warns. Dev
+  seeding only: tests build their own data.
 - `users.ts`: **human-owned.** The insert path, its SQL, batching,
   transaction scope, and rerun behaviour. A stub until written.
 

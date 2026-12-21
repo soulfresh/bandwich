@@ -26,6 +26,52 @@ describe('newUserFactory', () => {
     }
   });
 
+  test('builds the email from names passed in, keeping it generated', () => {
+    const user = newUserFactory.build({ first_name: "Sam O'Neil", last_name: 'Rivera' });
+
+    expect(user.first_name).toBe("Sam O'Neil");
+    expect(user.email).toMatch(/^samoneil\.rivera\.\d+@example\.com$/);
+  });
+
+  test('falls back to a generated name in the email when a name has no ASCII letters', () => {
+    expect(newUserFactory.build({ first_name: '李', last_name: 'Rivera' }).email).toMatch(
+      /^[a-z0-9]+\.rivera\.\d+@example\.com$/,
+    );
+  });
+
+  test('leaves a null last name out of the email', () => {
+    const user = newUserFactory.build({ first_name: 'Sam', last_name: null });
+
+    expect(user.last_name).toBeNull();
+    expect(user.email).toMatch(/^sam\.\d+@example\.com$/);
+  });
+
+  test('leaves a null first name out of the email', () => {
+    expect(newUserFactory.build({ first_name: null, last_name: 'Rivera' }).email).toMatch(
+      /^rivera\.\d+@example\.com$/,
+    );
+  });
+
+  test('uses generated names in the email when both names are null', () => {
+    const user = newUserFactory.build({ first_name: null, last_name: null });
+
+    expect(user.first_name).toBeNull();
+    expect(user.last_name).toBeNull();
+    expect(user.email).toMatch(/^[a-z0-9]+\.[a-z0-9]+\.\d+@example\.com$/);
+  });
+
+  test('overriding a name does not change the users generated after it', () => {
+    seedFixtures(7);
+    newUserFactory.build();
+    const plain = newUserFactory.build();
+    seedFixtures(7);
+    newUserFactory.build({ first_name: 'Sam', last_name: 'Rivera' });
+    const afterOverride = newUserFactory.build();
+
+    expect(afterOverride.first_name).toBe(plain.first_name);
+    expect(afterOverride.auth_id).toBe(plain.auth_id);
+  });
+
   test('builds emails at the reserved example.com domain', () => {
     expect(newUserFactory.build().email).toMatch(/^[a-z0-9.]+@example\.com$/);
   });

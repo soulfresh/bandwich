@@ -12,6 +12,8 @@ storybook-static/
 .env
 .env.*
 !.env.example
+# Dev seed data with real names and emails; see packages/db/seed/users.example.ts
+packages/db/seed/*.local.ts
 # plan-execution scratch (ledgers, briefs, reports, review packages)
 .sdd/
 
