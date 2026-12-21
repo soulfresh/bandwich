@@ -1,4 +1,4 @@
-import { buildDbInvocations } from './db.ts';
+import { buildDbInvocations, buildPsqlInvocations, buildSeedInvocations } from './db.ts';
 
 const START = { command: 'docker', args: ['compose', 'up', '-d', '--wait', 'postgres'] };
 const TYPES = { command: 'pnpm', args: ['--filter', '@bandwich/types', 'generate'] };
@@ -26,5 +26,55 @@ describe('buildDbInvocations', () => {
       { command: 'docker', args: ['compose', 'run', '--rm', 'dbmate', 'migrate'] },
       TYPES,
     ]);
+  });
+});
+
+describe('buildSeedInvocations', () => {
+  const BUILD_DEPS = {
+    command: 'pnpm',
+    args: ['turbo', 'run', 'build', '--filter=@bandwich/db^...', '--output-logs=errors-only'],
+  };
+
+  test('starts postgres, builds what the seed imports, then seeds with the default seed', () => {
+    expect(buildSeedInvocations({})).toEqual([
+      START,
+      BUILD_DEPS,
+      { command: 'pnpm', args: ['--filter', '@bandwich/db', 'seed', '--', '--seed', '1'] },
+    ]);
+  });
+
+  test('passes the user count and seed through to the seed script', () => {
+    expect(buildSeedInvocations({ userCount: '50', seed: '42' }).at(-1)).toEqual({
+      command: 'pnpm',
+      args: ['--filter', '@bandwich/db', 'seed', '--', '--seed', '42', '--user-count', '50'],
+    });
+  });
+});
+
+describe('buildPsqlInvocations', () => {
+  const psql = (user: string, ...extra: string[]) => ({
+    command: 'docker',
+    args: [
+      'compose',
+      'exec',
+      '-e',
+      `PGUSER=${user}`,
+      'postgres',
+      'sh',
+      '-c',
+      'exec psql -d "$POSTGRES_DB" "$@"',
+      'psql',
+      ...extra,
+    ],
+  });
+
+  test('starts postgres, then opens psql in the container as the application role', () => {
+    expect(buildPsqlInvocations({}, [])).toEqual([START, psql('application')]);
+  });
+
+  test('connects as another role and passes extra arguments through to psql', () => {
+    expect(buildPsqlInvocations({ user: 'bandwich' }, ['-c', 'select 1']).at(-1)).toEqual(
+      psql('bandwich', '-c', 'select 1'),
+    );
   });
 });

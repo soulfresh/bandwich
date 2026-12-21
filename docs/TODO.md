@@ -391,6 +391,14 @@ Carried forward: recovery mechanics, the `transaction:false` rule, squawk.
 ### Build
 
 - AI: factory and seed harness, once the invariants are stated.
+- [x] AI (2026-12-19): `@bandwich/fixtures` (Fishery + Faker), TypeScript and
+  `pg` in `packages/db`, `seed/` wiring, `./bw db seed [--user-count N]
+  [--seed N]` with a fixed default seed so dev data is the same every run.
+- [ ] Human: `insertUsers` in `packages/db/seed/users.ts`, including what a
+  second seed run into a non-empty database does.
+- [ ] AI, after `insertUsers` exists: `./bw db reset` seeds by default (as
+  Rails `db:reset` and Prisma `migrate reset` do) with `--no-seed` to skip.
+  Deferred so reset does not fail at its last step against the stub.
 
 ### Done when
 
