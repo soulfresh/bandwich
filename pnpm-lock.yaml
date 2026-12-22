@@ -254,6 +254,9 @@ importers:
       '@hono/node-server':
         specifier: ^2.1.11
         version: 2.1.11(hono@5.0.0)
+      '@hono/swagger-ui':
+        specifier: ^0.6.4
+        version: 0.6.4(hono@5.0.0)
       '@hono/zod-openapi':
         specifier: ^1.6.4
         version: 1.6.4(hono@5.0.0)(zod@4.6.7)
@@ -1911,6 +1914,11 @@ packages:
     engines: {node: '>=20'}
     peerDependencies:
       hono: ^4 || ^5.0.0-0
+
+  '@hono/swagger-ui@0.6.4':
+    resolution: {integrity: sha512-D55jfiN3+RB9PrmOxMfKKQX+ThbRFzu91eeeRDIBV11qiBG/WFO3XpgxgeSpXGUdRfDQBn56lb5EYuBclfNIgQ==}
+    peerDependencies:
+      hono: '>=4.0.0'
 
   '@hono/zod-openapi@1.6.4':
     resolution: {integrity: sha512-lovYu5WjAAKLZA+wuTfEqQUpdLJK5TSlBQoQmNscoUd+Z0W1jf9cBBtS839oA/KXhLrUKQ/DN+70U5t20slzmw==}
@@ -9310,6 +9318,10 @@ snapshots:
       yargs: 17.7.3
 
   '@hono/node-server@2.1.11(hono@5.0.0)':
+    dependencies:
+      hono: 5.0.0
+
+  '@hono/swagger-ui@0.6.4(hono@5.0.0)':
     dependencies:
       hono: 5.0.0
 

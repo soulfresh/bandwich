@@ -1,3 +1,4 @@
+import { swaggerUI } from '@hono/swagger-ui';
 import { OpenAPIHono } from '@hono/zod-openapi';
 import { cors } from 'hono/cors';
 import { envelope, onError } from './errors.js';
@@ -31,5 +32,7 @@ export function createApp(): OpenAPIHono {
   registerAuthSession(app);
 
   app.doc('/openapi.json', { openapi: '3.0.0', info: { title: 'Bandwich API', version: '0.0.0' } });
+  // Browsable docs for the document above.
+  app.get('/docs', swaggerUI({ url: '/openapi.json' }));
   return app;
 }
