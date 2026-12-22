@@ -2,8 +2,9 @@ import { swaggerUI } from '@hono/swagger-ui';
 import { OpenAPIHono } from '@hono/zod-openapi';
 import { cors } from 'hono/cors';
 import { envelope, onError } from './errors.js';
-import { registerAuthSession } from './routes/auth-session.js';
 import { registerHealth } from './routes/health.js';
+import { createPrivateApp } from './private-app.js';
+import { registerAuthSession } from './routes/v1/index.js';
 
 export function createApp(): OpenAPIHono {
   const app = new OpenAPIHono({
@@ -25,11 +26,14 @@ export function createApp(): OpenAPIHono {
     .filter(Boolean);
   app.use('*', cors({ origin: origins.length ? origins : '*' }));
 
+  const privateApp = createPrivateApp();
+  registerAuthSession(privateApp);
+  app.route('/v1', privateApp);
+
   app.onError(onError);
   app.notFound((c) => c.json(envelope('not_found', 'Not Found'), 404));
 
   registerHealth(app);
-  registerAuthSession(app);
 
   app.doc('/openapi.json', { openapi: '3.0.0', info: { title: 'Bandwich API', version: '0.0.0' } });
   // Browsable docs for the document above.

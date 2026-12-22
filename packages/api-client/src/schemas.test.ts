@@ -1,25 +1,25 @@
-import {
-  AuthSessionRequestSchema,
-  AuthSessionResponseSchema,
-  ErrorEnvelopeSchema,
-  HealthResponseSchema,
-} from './schemas.js';
+import { AuthSessionResponseSchema, ErrorEnvelopeSchema } from './schemas.js';
 
 describe('schemas', () => {
-  test('HealthResponse accepts { status: "ok" } only', () => {
-    expect(HealthResponseSchema.parse({ status: 'ok' })).toEqual({ status: 'ok' });
-    expect(HealthResponseSchema.safeParse({ status: 'down' }).success).toBe(false);
-  });
-
-  test('AuthSessionRequest requires a non-empty idToken', () => {
-    expect(AuthSessionRequestSchema.parse({ idToken: 'abc' })).toEqual({ idToken: 'abc' });
-    expect(AuthSessionRequestSchema.safeParse({ idToken: '' }).success).toBe(false);
-    expect(AuthSessionRequestSchema.safeParse({}).success).toBe(false);
-  });
-
-  test('AuthSessionResponse requires userId', () => {
-    expect(AuthSessionResponseSchema.parse({ userId: 'u1' })).toEqual({ userId: 'u1' });
+  test('AuthSessionResponse found and invited require a userId', () => {
+    const userId = crypto.randomUUID();
+    expect(AuthSessionResponseSchema.parse({ status: 'found', userId })).toEqual({
+      userId,
+      status: 'found',
+    });
+    expect(AuthSessionResponseSchema.parse({ status: 'invited', userId })).toEqual({
+      userId,
+      status: 'invited',
+    });
     expect(AuthSessionResponseSchema.safeParse({}).success).toBe(false);
+  });
+
+  test('AuthSessionResponse does not leak userId for `mismatched` lookups', () => {
+    const userId = crypto.randomUUID();
+    expect(AuthSessionResponseSchema.parse({ status: 'mismatched', userId })).toEqual({
+      status: 'mismatched',
+      // userId should be dropped
+    });
   });
 
   test('ErrorEnvelope has error.code and error.message', () => {

@@ -51,21 +51,28 @@ describe('createApiClient', () => {
   });
 
   test('sends bearer token from getToken and JSON body', async () => {
+    const userId = crypto.randomUUID();
     const calls: Array<{ url: string; init: RequestInit }> = [];
+
     const spy: typeof fetch = async (input, init) => {
       calls.push({ url: String(input), init: init ?? {} });
-      return new Response(JSON.stringify({ userId: 'u1' }), {
+
+      return new Response(JSON.stringify({ userId, status: 'found' }), {
         status: 200,
         headers: { 'content-type': 'application/json' },
       });
     };
+
     const client = createApiClient({
       baseUrl: 'http://api.test/',
       fetch: spy,
       getToken: async () => 'T',
     });
-    await expect(client.postAuthSession('idtok')).resolves.toEqual({ userId: 'u1' });
+
+    await expect(client.postAuthSession('idtok')).resolves.toEqual({ userId, status: 'found' });
+
     expect(calls[0]?.url).toBe('http://api.test/auth/session');
+
     const headers = new Headers(calls[0]?.init.headers);
     expect(headers.get('authorization')).toBe('Bearer T');
     expect(headers.get('content-type')).toBe('application/json');

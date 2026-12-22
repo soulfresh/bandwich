@@ -1,4 +1,4 @@
-import { createApp } from './app.js';
+import { createApp } from '../app.js';
 
 describe('GET /health', () => {
   test('returns { status: "ok" }', async () => {
@@ -17,6 +17,6 @@ describe('GET /health', () => {
     const res = await createApp().request('/openapi.json');
     expect(res.status).toBe(200);
     const doc = (await res.json()) as { paths: Record<string, unknown> };
-    expect(Object.keys(doc.paths)).toEqual(expect.arrayContaining(['/health', '/auth/session']));
+    expect(Object.keys(doc.paths)).toEqual(expect.arrayContaining(['/health', '/v1/auth/session']));
   });
 });

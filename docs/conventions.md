@@ -112,10 +112,27 @@ boundaries in `CLAUDE.md` take precedence over anything here.
 - Request and response shapes are Zod schemas in `packages/api-client`, defined
   there first and imported by both the API and the client. The API never
   declares a wire shape of its own.
-- One file per route under `src/routes/`, exporting a `register<Name>(app)`
-  function that calls `app.openapi(createRoute(...), handler)`. `createApp()`
-  in `src/app.ts` wires routes, CORS, the error handler, and `/openapi.json`.
-  `src/index.ts` only listens.
+- One file per route under `src/routes/`, in folders that mirror the URL
+  (`POST /v1/auth/session` is `src/routes/v1/auth/session.ts`), with its test
+  beside it. Each exports a `register<Name>(app)` function that calls
+  `app.openapi(createRoute(...), handler)`. A route's `path` is the URL after
+  its mount prefix (`/auth/session`, not `/v1/auth/session`).
+- Two apps. Public routes (`/health`, `/openapi.json`, `/docs`) register on
+  the root app built by `createApp()` in `src/app.ts`. Routes that need a
+  caller identity register on the private app from `createPrivateApp()` in
+  `src/private-app.ts`, which attaches the auth middleware and is the only
+  place a `PrivateApp` is built; `register<Name>` takes `PrivateApp` so a
+  private route cannot be registered on the public app. The private app is
+  mounted at `/v1`, so the middleware never runs for public routes.
+- Register every route on the private app before `app.route('/v1', ...)`.
+  `route()` copies routes and their OpenAPI definitions when it is called;
+  anything registered afterwards is not served and not documented.
+- Middleware lives in `src/middleware/`, one file per middleware with its
+  test beside it. Define it with `defineMiddleware<Env>()` from
+  `hono/handler` (`createMiddleware` is deprecated in Hono 5) and export the
+  `Env` type and any value types it sets, such as `AuthEnv` and `Identity`.
+- `createApp()` also wires CORS, the error handler, `/openapi.json`, and
+  Swagger UI at `/docs`. `src/index.ts` only listens.
 - All non-2xx responses use the error envelope
   `{ error: { code, message } }`. Throw `ApiHttpError(status, code, message)`
   from handlers; validation failures become `bad_request` via `defaultHook`.

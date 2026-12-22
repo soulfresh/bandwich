@@ -400,6 +400,8 @@ Carried forward: recovery mechanics, the `transaction:false` rule, squawk.
   error envelope.
 - [ ] Mark the users-list endpoint as a scaffold to be removed or restricted
   when membership and auth land. It leaks every user by design.
+- [ ] In addition to auth, how do we do email verification before signup
+  completes?
 
 ### Learn
 
@@ -411,6 +413,11 @@ Carried forward: recovery mechanics, the `transaction:false` rule, squawk.
 ### Build
 
 - Human: the interface and its first query.
+- [x] /auth/session response schema and tests
+- [x] auth middleware with hardcoded `authId` and `email`
+- [ ] query function (function that creates our transaction and passes it to a
+  callback) and tests
+- [ ] handler calls query function to create transaction
 - AI: the Hono route, the client schema, their tests, following the conventions in `docs/conventions.md`.
 
 ### Done when

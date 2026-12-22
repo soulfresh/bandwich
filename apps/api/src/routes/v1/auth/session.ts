@@ -1,10 +1,11 @@
-import { createRoute, type OpenAPIHono } from '@hono/zod-openapi';
+import { createRoute } from '@hono/zod-openapi';
 import {
   AuthSessionRequestSchema,
   AuthSessionResponseSchema,
   ErrorEnvelopeSchema,
 } from '@bandwich/api-client';
-import { ApiHttpError } from '../errors.js';
+import { ApiHttpError } from '../../../errors.js';
+import type { PrivateApp } from '../../../private-app.js';
 
 const route = createRoute({
   method: 'post',
@@ -32,8 +33,9 @@ const route = createRoute({
   },
 });
 
-export function registerAuthSession(app: OpenAPIHono): void {
+export function registerAuthSession(app: PrivateApp): void {
   app.openapi(route, (_c) => {
+    // console.log('auth middleware worked?', c.var.identity);
     // Scaffold: token verification is wired in src/firebase.ts but not called yet.
     throw new ApiHttpError(501, 'not_implemented', 'Session creation is not implemented yet');
   });

@@ -1,14 +1,14 @@
-import { createApp } from './app.js';
+import { createApp } from '../../../app.js';
 
 function post(body: unknown) {
-  return createApp().request('/auth/session', {
+  return createApp().request('/v1/auth/session', {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify(body),
   });
 }
 
-describe('POST /auth/session', () => {
+describe('POST /v1/auth/session', () => {
   // Specified behaviour. Marked failing until the handler verifies the token.
   // When this starts passing, remove `.failing` so the suite enforces it.
   test.failing('returns the caller userId for a valid Firebase ID token', async () => {
