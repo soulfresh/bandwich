@@ -103,7 +103,8 @@ to the file so the transaction-only rules apply.
     ./bw db status    # applied and pending migrations
     ./bw db psql      # psql as `application`; --user <role>, psql args after --
     ./bw db seed      # insert generated data (same data every run; see Seeding)
-    ./bw db reset     # wipe the data volume (roles bootstrap reruns), migrate from scratch
+    ./bw db reset     # wipe the data volume (roles bootstrap reruns), migrate from scratch, seed;
+                      # --no-seed to leave it empty
     ./bw dev api      # the above migrate, then the API and client watchers
     ./bw gen db migration <snake_case_name>   # new empty migration file
 
