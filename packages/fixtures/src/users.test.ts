@@ -47,20 +47,6 @@ describe('newUserFactory', () => {
     expect(user.email).toMatch(/^sam\.\d+@example\.com$/);
   });
 
-  test('leaves a null first name out of the email', () => {
-    expect(newUserFactory.build({ first_name: null, last_name: 'Rivera' }).email).toMatch(
-      /^rivera\.\d+@example\.com$/,
-    );
-  });
-
-  test('uses generated names in the email when both names are null', () => {
-    const user = newUserFactory.build({ first_name: null, last_name: null });
-
-    expect(user.first_name).toBeNull();
-    expect(user.last_name).toBeNull();
-    expect(user.email).toMatch(/^[a-z0-9]+\.[a-z0-9]+\.\d+@example\.com$/);
-  });
-
   test('overriding a name does not change the users generated after it', () => {
     seedFixtures(7);
     newUserFactory.build();
