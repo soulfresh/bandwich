@@ -1,0 +1,40 @@
+{
+  "name": "@bandwich/fixtures",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Fishery factories with Faker data for tests, stories and seeding. Builds plain objects only; never import from production code.",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "lint": "eslint .",
+    "lint:fix": "eslint . --fix",
+    "test": "jest"
+  },
+  "dependencies": {
+    "@bandwich/types": "workspace:*",
+    "@faker-js/faker": "10.6.0",
+    "fishery": "2.4.0"
+  },
+  "devDependencies": {
+    "@bandwich/config-eslint": "workspace:*",
+    "@bandwich/config-jest": "workspace:*",
+    "@bandwich/config-typescript": "workspace:*",
+    "@types/jest": "catalog:",
+    "@types/node": "^26.1.1",
+    "eslint": "catalog:",
+    "jest": "catalog:",
+    "typescript": "catalog:"
+  }
+}

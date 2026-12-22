@@ -28,8 +28,8 @@ $$ LANGUAGE plpgsql;
 -- Fixture: a users row whose timestamps are an hour in the past, so a
 -- trigger setting updated_at = now() produces a visible change.
 CREATE FUNCTION users_seed_old_row(email_in text) RETURNS uuid AS $$
-  INSERT INTO users (email, created_at, updated_at)
-  VALUES (email_in, now() - interval '1 hour', now() - interval '1 hour')
+  INSERT INTO users (first_name, email, created_at, updated_at)
+  VALUES ('foo', email_in, now() - interval '1 hour', now() - interval '1 hour')
   RETURNING id;
 $$ LANGUAGE sql;
 
@@ -86,9 +86,9 @@ BEGIN
 
   -- uuidv7() carries a millisecond timestamp plus sub-millisecond ordering
   -- bits, so three inserts in one transaction still sort in insertion order.
-  INSERT INTO users (email) VALUES ('first@example.com');
-  INSERT INTO users (email) VALUES ('second@example.com');
-  INSERT INTO users (email) VALUES ('third@example.com');
+  INSERT INTO users (first_name, email) VALUES ('first', 'first@example.com');
+  INSERT INTO users (first_name, email) VALUES ('second', 'second@example.com');
+  INSERT INTO users (first_name, email) VALUES ('third', 'third@example.com');
 
   RETURN NEXT results_eq(
     $sql$ SELECT email::text FROM users ORDER BY id $sql$,
@@ -105,10 +105,10 @@ CREATE FUNCTION test_users_auth_id_is_unique() RETURNS SETOF TEXT AS $$
 BEGIN
   SET ROLE write;
 
-  INSERT INTO users (email, auth_id) VALUES ('one@example.com', 'firebase-uid-1');
+  INSERT INTO users (first_name, email, auth_id) VALUES ('one', 'one@example.com', 'firebase-uid-1');
 
   RETURN NEXT throws_ok(
-    $sql$ INSERT INTO users (email, auth_id) VALUES ('two@example.com', 'firebase-uid-1') $sql$,
+    $sql$ INSERT INTO users (first_name, email, auth_id) VALUES ('two', 'two@example.com', 'firebase-uid-1') $sql$,
     '23505',
     NULL,
     'a second row with the same auth_id violates the unique constraint'
@@ -125,8 +125,8 @@ BEGIN
   -- NULLs as distinct (the default) or the second invite fails.
   RETURN NEXT lives_ok(
     $sql$
-      INSERT INTO users (email, auth_id)
-      VALUES ('one@example.com', NULL), ('two@example.com', NULL), ('three@example.com', NULL)
+      INSERT INTO users (first_name, email, auth_id)
+      VALUES ('one', 'one@example.com', NULL), ('two', 'two@example.com', NULL), ('three', 'three@example.com', NULL)
     $sql$,
     'several users with a NULL auth_id can exist at once'
   );
@@ -148,7 +148,7 @@ DECLARE
 BEGIN
   SET ROLE write;
 
-  INSERT INTO users (email) VALUES ('  Marc@Example.COM ') RETURNING id INTO uid;
+  INSERT INTO users (first_name, email) VALUES ('Marc', '  Marc@Example.COM ') RETURNING id INTO uid;
 
   RETURN NEXT is(
     (SELECT email::text FROM users WHERE id = uid),
@@ -165,7 +165,7 @@ DECLARE
 BEGIN
   SET ROLE write;
 
-  INSERT INTO users (email) VALUES ('marc@example.com') RETURNING id INTO uid;
+  INSERT INTO users (first_name, email) VALUES ('marc', 'marc@example.com') RETURNING id INTO uid;
   UPDATE users SET email = ' New.Address@Example.COM ' WHERE id = uid;
 
   RETURN NEXT is(
@@ -183,10 +183,10 @@ CREATE FUNCTION test_users_email_uniqueness_is_case_insensitive() RETURNS SETOF 
 BEGIN
   SET ROLE write;
 
-  INSERT INTO users (email) VALUES ('marc@example.com');
+  INSERT INTO users (first_name, email) VALUES ('marc', 'marc@example.com');
 
   RETURN NEXT throws_ok(
-    $sql$ INSERT INTO users (email) VALUES ('Marc@Example.com') $sql$,
+    $sql$ INSERT INTO users (first_name, email) VALUES ('Marc', 'Marc@Example.com') $sql$,
     '23505',
     NULL,
     'an email differing only by case violates the unique constraint'
@@ -199,12 +199,12 @@ CREATE FUNCTION test_users_email_uniqueness_survives_normalization() RETURNS SET
 BEGIN
   SET ROLE write;
 
-  INSERT INTO users (email) VALUES ('marc@example.com');
+  INSERT INTO users (first_name, email) VALUES ('marc', 'marc@example.com');
 
   -- Proves the normalising trigger runs before the constraint is checked:
   -- citext alone would treat the trailing space as a different value.
   RETURN NEXT throws_ok(
-    $sql$ INSERT INTO users (email) VALUES ('marc@example.com ') $sql$,
+    $sql$ INSERT INTO users (first_name, email) VALUES ('marc', 'marc@example.com ') $sql$,
     '23505',
     NULL,
     'an email differing only by surrounding whitespace violates the unique constraint'
@@ -221,7 +221,7 @@ DECLARE
 BEGIN
   SET ROLE write;
 
-  INSERT INTO users (email) VALUES ('marc@example.com') RETURNING id INTO uid;
+  INSERT INTO users (first_name, email) VALUES ('marc', 'marc@example.com') RETURNING id INTO uid;
 
   RETURN NEXT is(
     (SELECT created_at FROM users WHERE id = uid),

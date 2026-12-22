@@ -1,5 +1,6 @@
 import { styleText } from 'node:util';
 import { Command } from 'commander';
+import { registerCheck } from './commands/check.ts';
 import { registerDb } from './commands/db.ts';
 import { registerDev } from './commands/dev.ts';
 import { registerGenerate } from './commands/generate.ts';
@@ -18,6 +19,7 @@ export function createProgram(repoRoot: string): Command {
       styleOptionText: (s) => styleText('yellow', s),
       styleArgumentText: (s) => styleText('green', s),
     });
+  registerCheck(program, repoRoot);
   registerTest(program, repoRoot);
   registerGenerate(program, repoRoot);
   registerDb(program, repoRoot);

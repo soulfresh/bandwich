@@ -26,4 +26,6 @@ export default {
     `prettier --write ${files.map(q).join(' ')}`,
   ],
   '*.{json,md,yml,yaml,css}': ['prettier --write'],
+  // Migration safety lint; squawk finds .squawk.toml by walking up from cwd.
+  'packages/db/migrations/*.sql': ['squawk'],
 };

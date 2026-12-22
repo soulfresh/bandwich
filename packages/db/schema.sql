@@ -92,7 +92,7 @@ CREATE TABLE public.users (
     id uuid DEFAULT uuidv7() NOT NULL,
     auth_id text,
     email public.citext NOT NULL,
-    first_name text,
+    first_name text NOT NULL,
     last_name text,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_at timestamp with time zone DEFAULT now() NOT NULL

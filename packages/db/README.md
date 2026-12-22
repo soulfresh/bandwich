@@ -37,18 +37,32 @@ unless explicitly delegated for a specific task.
   committed with the migration that changed it. The test harness fails if a
   fresh database built from the migrations differs from it.
 - Database tests are pgTAP (2026-12-18); see below.
+- Types are generated from the database with Kanel (2026-12-18), connecting
+  as `application`, into `packages/types` (TypeScript plus Zod via
+  kanel-zod). The output is committed and checked for drift like
+  `schema.sql`. See `docs/TODO.md` step 3.
+- Squawk's rules are our rules (2026-12-19). Every migration Squawk
+  flags sets its own timeouts; see the conventions below.
 
 ## Open decisions (see docs/decisions/0001-hosting-platform.md and docs/TODO.md)
 
 - Data access layer details on top of raw SQL
 - Connection pooling strategy for the Cloud SQL micro tier
 - Role bootstrap on Cloud SQL and forward-only evolution of roles
-- Direction of database-to-TypeScript type generation
 - Connection-level tests (logins, `NOLOGIN` refusals) need a harness outside
   the database
 
 ## Conventions for migrations
 
+- Timeouts: when Squawk asks for them, start the file with
+  `SET LOCAL lock_timeout` and `SET LOCAL statement_timeout`, before any
+  statement they protect, with values chosen for that migration. Squawk
+  asks only for statements that lock existing objects, so a create-only
+  migration gets no reminder. `SET LOCAL` lasts until
+  the migration's transaction commits. It does nothing in a
+  `transaction:false` file (still an open decision, see `docs/TODO.md`).
+  A timeout rolls the migration back and the deploy halts; there are no
+  retries yet.
 - One migration per change, named `<timestamp>_<snake_case>.sql` by
   `./bw gen db migration <name>`. Forward only: the `-- migrate:down`
   marker stays but is empty.
@@ -70,10 +84,25 @@ unless explicitly delegated for a specific task.
   touched in one transaction gets the same timestamp and a no-op update
   changes nothing.
 
+## Migration lint (Squawk)
+
+    pnpm --filter @bandwich/db lint   # also runs under `pnpm lint` and in CI
+
+[Squawk](https://squawkhq.com/docs/rules) checks `migrations/*.sql` for DDL
+that is unsafe on a live database: blocking index builds, missing timeouts,
+column drops, type changes, and so on. The rule set lives in `.squawk.toml`
+at the repo root, with a comment on every exclusion. lint-staged runs it on
+staged migration files at commit time. For a one-off exception put
+`-- squawk-ignore <rule>` on the line before the statement; for a
+`transaction:false` migration add `-- squawk-disable-assume-in-transaction`
+to the file so the transaction-only rules apply.
+
 ## Local Postgres
 
     ./bw db migrate   # start postgres if needed, apply pending migrations, write schema.sql
     ./bw db status    # applied and pending migrations
+    ./bw db psql      # psql as `application`; --user <role>, psql args after --
+    ./bw db seed      # insert generated data (same data every run; see Seeding)
     ./bw db reset     # wipe the data volume (roles bootstrap reruns), migrate from scratch
     ./bw dev api      # the above migrate, then the API and client watchers
     ./bw gen db migration <snake_case_name>   # new empty migration file
@@ -98,7 +127,57 @@ and then enforces the real mode.
 
 Check the result as the superuser with `\du`, `\drg`, `\l`, `\dn+ public`:
 
-    docker compose exec postgres psql -U bandwich -d bandwich
+    ./bw db psql --user bandwich
+
+## Seeding (TypeScript)
+
+    ./bw db seed                                # default count, seed 1: the same users every run
+    ./bw db seed --user-count 100 --seed 42     # other counts and seeds
+
+`./bw db seed` starts PostgreSQL, builds the packages the seed imports from
+`dist` (`@bandwich/fixtures`, `@bandwich/types`), and runs
+`pnpm --filter @bandwich/db seed`. It does not migrate. Without `--seed`
+it uses seed 1, so the dev database gets the same users every time; the
+script on its own (`pnpm --filter @bandwich/db seed`) is random unless
+given `--seed`. A negative seed is written `--seed=-5`.
+
+`seed/` is TypeScript run directly by Node 26 (type stripping, no build), with
+the `pg` driver (2026-12-19). It connects as `application` to the dev
+database (defaults match `docker-compose.yml`, the root `.env` overrides
+them, `SEED_DATABASE_URL` replaces the whole connection string), builds
+users with `@bandwich/fixtures`, and hands them to the insert functions.
+
+- `index.ts`, `args.ts`, `connection.ts`: wiring, argument parsing and the
+  connection string. AI-maintained, unit-tested with Jest.
+- `plan-users.ts`: decides which users to seed, and `USER_SEED`, the
+  knobs to tune (minimum count, combination warning).
+  AI-maintained, unit-tested.
+- `users.local.ts` (git-ignored): you, your band, anyone who should always
+  exist, as partial users; the factory fills in unset fields. Copy
+  `users.example.ts` to start. Dev seeding only: tests build their own
+  data.
+
+Users are seeded in three groups, in order:
+
+1. Named users from `users.local.ts`.
+2. One user per combination of null across the nullable `users` columns
+   (`nullCombinations` in `@bandwich/fixtures`), read from the generated
+   schema: a migration that makes a column `NOT NULL` removes its
+   combinations once the types are regenerated.
+3. Random filler, each nullable column null at its rate in `userProfile`
+   (`@bandwich/fixtures`, beside the factories).
+
+Without `--user-count` the count is groups 1 and 2, at least
+`USER_SEED.minUsers`. `--user-count` sets the total; a smaller count drops
+from the end (filler, then combinations, then named users) and warns.
+
+- `users.ts`: **human-owned.** The insert path, its SQL, batching,
+  transaction scope, and rerun behaviour. A stub until written.
+
+Fixture emails are `first.last.N@example.com` with a per-process counter
+`N`, so they never collide within a run. With `--seed`, a second run
+produces the same emails again; what a rerun should do is the insert
+path's decision.
 
 ## Database tests (pgTAP)
 
@@ -116,8 +195,12 @@ fails the suite (the container logs are printed). It then applies
 exactly as production will, so a failing migration fails the suite and every
 migrated object is owned by `owner`. Next it dumps the migrated schema to a
 temporary directory and diffs it against the committed `schema.sql`; a
-difference fails the suite with the diff. This happens before pgTAP is
-installed so pgTAP's objects never appear in the dump. The migrations are
+difference fails the suite with the diff. It then runs Kanel on the host,
+through the test container's ephemeral loopback port and as `application`,
+into a temporary directory, and diffs the result against the committed
+`packages/types/src/generated`; a difference fails the suite the same way
+(this step needs `pnpm install`). Both checks run before pgTAP is
+installed so pgTAP's objects never appear in the dump or the types. The migrations are
 mounted read-only and the automatic dump is disabled, so a test run never
 rewrites `schema.sql`. Finally it creates the `pgtap` extension, loads
 `tests/_prelude.sql` and the test files with psql, runs `pg_prove

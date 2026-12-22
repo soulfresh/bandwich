@@ -1,4 +1,4 @@
-import { buildMigrationInvocation } from './generate.ts';
+import { buildMigrationInvocation, buildTypesInvocations } from './generate.ts';
 
 describe('buildMigrationInvocation', () => {
   test('runs dbmate new through Compose with the given name', () => {
@@ -14,4 +14,13 @@ describe('buildMigrationInvocation', () => {
       expect(() => buildMigrationInvocation(name)).toThrow(/snake_case/);
     },
   );
+});
+
+describe('buildTypesInvocations', () => {
+  test('starts postgres then runs Kanel in the types package', () => {
+    expect(buildTypesInvocations()).toEqual([
+      { command: 'docker', args: ['compose', 'up', '-d', '--wait', 'postgres'] },
+      { command: 'pnpm', args: ['--filter', '@bandwich/types', 'generate'] },
+    ]);
+  });
 });
