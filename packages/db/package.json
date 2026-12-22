@@ -6,6 +6,7 @@
   "description": "Database layer. Human-owned; see README.md and CLAUDE.md.",
   "scripts": {
     "lint": "squawk \"migrations/*.sql\" && eslint .",
+    "lint:fix": "squawk \"migrations/*.sql\" && eslint . --fix",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "jest",
     "test:db": "scripts/test.sh",

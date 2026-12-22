@@ -20,7 +20,7 @@ jobs:
           node-version-file: .nvmrc
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm turbo run lint typecheck test
+      - run: pnpm turbo run lint lint:root typecheck test
       - run: pnpm format:check
 
   db-tests:

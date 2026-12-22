@@ -12,6 +12,8 @@
     "test:db": "pnpm --filter @bandwich/db test:db",
     "build": "turbo run build",
     "lint": "turbo run lint",
+    "lint:root": "eslint \"*.{js,cjs,mjs,ts}\" \"packages/config-*/**\"",
+    "lint:root:fix": "eslint \"*.{js,cjs,mjs,ts}\" \"packages/config-*/**\" --fix",
     "typecheck": "turbo run typecheck",
     "test": "turbo run test",
     "format": "prettier --write .",

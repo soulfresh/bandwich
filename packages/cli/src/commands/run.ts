@@ -5,21 +5,28 @@ export interface Invocation {
   args: string[];
 }
 
+export interface RunOptions {
+  /** Run every step even after one fails; the exit code is the first failure. */
+  keepGoing?: boolean;
+}
+
 /**
- * Run invocations in order from the repo root, inheriting stdio, stopping at
- * the first non-zero exit. Sets process.exitCode to the last status.
+ * Run invocations in order from the repo root, inheriting stdio. Stops at the
+ * first non-zero exit unless keepGoing is set. Sets process.exitCode to the
+ * first non-zero status, or 0.
  */
-export function runSteps(steps: Invocation[], repoRoot: string): void {
+export function runSteps(steps: Invocation[], repoRoot: string, options: RunOptions = {}): void {
+  let exitCode = 0;
   for (const step of steps) {
     const result = spawnSync(step.command, step.args, { cwd: repoRoot, stdio: 'inherit' });
     if (result.error) throw result.error;
     const status = result.status ?? 1;
     if (status !== 0) {
-      process.exitCode = status;
-      return;
+      exitCode ||= status;
+      if (!options.keepGoing) break;
     }
   }
-  process.exitCode = 0;
+  process.exitCode = exitCode;
 }
 
 export const compose = (...args: string[]): Invocation => ({

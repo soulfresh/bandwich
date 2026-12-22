@@ -13,8 +13,14 @@ boundaries in `CLAUDE.md` take precedence over anything here.
   install TypeScript 7 until typescript-eslint supports it.
 - Shared dependency versions live in the `catalog:` block of
   `pnpm-workspace.yaml`. Add new cross-package dependencies there.
-- Turbo runs `build`, `lint`, `typecheck`, `test`, and `build-storybook`. Dev
-  servers run directly: `pnpm dev:mobile`, `pnpm dev:api`, `pnpm dev:storybook`.
+- Turbo runs `build`, `lint`, `lint:fix`, `typecheck`, `test`, and
+  `build-storybook`, plus uncached root (`//#`) tasks: `format` and
+  `format:check` (Prettier), and `lint:root` and `lint:root:fix` (ESLint on
+  root files and `packages/config-*`, which have no config of their own).
+  `./bw check` runs lint, lint:root, typecheck, and format:check; `./bw fix`
+  runs lint:fix, lint:root:fix, and typecheck, then format. A package with a
+  `lint` script also needs a matching `lint:fix`. Dev servers run directly:
+  `pnpm dev:mobile`, `pnpm dev:api`, `pnpm dev:storybook`.
 - `./bw` at the repo root is the project CLI for common tasks (`./bw --help`).
   Node 26 runs its TypeScript source in `packages/cli` directly, so there is no
   build step; add a command there rather than a new root `package.json` script.

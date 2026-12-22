@@ -8,6 +8,10 @@
     "lint": {
       "dependsOn": ["^build"]
     },
+    "lint:fix": {
+      "dependsOn": ["^build"],
+      "cache": false
+    },
     "typecheck": {
       "dependsOn": ["^build"]
     },
@@ -17,6 +21,18 @@
     "build-storybook": {
       "dependsOn": ["^build"],
       "outputs": ["storybook-static/**"]
+    },
+    "//#lint:root": {
+      "cache": false
+    },
+    "//#lint:root:fix": {
+      "cache": false
+    },
+    "//#format:check": {
+      "cache": false
+    },
+    "//#format": {
+      "cache": false
     }
   }
 }
