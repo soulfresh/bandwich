@@ -173,7 +173,7 @@ Without `--user-count` the count is groups 1 and 2, at least
 from the end (filler, then combinations, then named users) and warns.
 
 - `users.ts`: **human-owned.** The insert path, its SQL, batching,
-  transaction scope, and rerun behaviour. A stub until written.
+  transaction scope, and rerun behaviour.
 
 Fixture emails are `first.last.N@example.com` with a per-process counter
 `N`, so they never collide within a run. With `--seed`, a second run
