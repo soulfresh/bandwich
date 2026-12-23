@@ -5,8 +5,9 @@ import { envelope, onError } from './errors.js';
 import { registerHealth } from './routes/health.js';
 import { createPrivateApp } from './private-app.js';
 import { registerAuthSession } from './routes/v1/index.js';
+import type { Pool } from 'pg';
 
-export function createApp(): OpenAPIHono {
+export function createApp(connection: Pool): OpenAPIHono {
   const app = new OpenAPIHono({
     defaultHook: (result, c) => {
       if (!result.success) {
@@ -26,7 +27,7 @@ export function createApp(): OpenAPIHono {
     .filter(Boolean);
   app.use('*', cors({ origin: origins.length ? origins : '*' }));
 
-  const privateApp = createPrivateApp();
+  const privateApp = createPrivateApp(connection);
   registerAuthSession(privateApp);
   app.route('/v1', privateApp);
 

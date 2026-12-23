@@ -1,9 +1,13 @@
 import { OpenAPIHono } from '@hono/zod-openapi';
-import { authMiddleware, type AuthEnv } from './middleware/auth.js';
+import { createAuthMiddleware, type AuthEnv } from './middleware/auth.js';
+import type { Pool } from 'pg';
 
-export function createPrivateApp() {
+/**
+ * @param client - The database connection client
+ */
+export function createPrivateApp(client: Pool) {
   const app = new OpenAPIHono<AuthEnv>();
-  app.use('*', authMiddleware);
+  app.use('*', createAuthMiddleware(client));
   return app;
 }
 

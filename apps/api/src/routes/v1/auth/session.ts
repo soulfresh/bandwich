@@ -4,7 +4,6 @@ import {
   AuthSessionResponseSchema,
   ErrorEnvelopeSchema,
 } from '@bandwich/api-client';
-import { ApiHttpError } from '../../../errors.js';
 import type { PrivateApp } from '../../../private-app.js';
 
 const route = createRoute({
@@ -34,9 +33,17 @@ const route = createRoute({
 });
 
 export function registerAuthSession(app: PrivateApp): void {
-  app.openapi(route, (_c) => {
+  // TODO get the types around this correct
+  app.openapi(route, async (c) => {
+    const transact = c.var.transaction;
+
+    const status = await transact(async (_client) => {
+      // TODO make SQL query here
+      return 'new' as const;
+    });
     // console.log('auth middleware worked?', c.var.identity);
     // Scaffold: token verification is wired in src/firebase.ts but not called yet.
-    throw new ApiHttpError(501, 'not_implemented', 'Session creation is not implemented yet');
+    // throw new ApiHttpError(501, 'not_implemented', 'Session creation is not implemented yet');
+    return c.json({ status }, 200);
   });
 }

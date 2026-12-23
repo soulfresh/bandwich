@@ -418,6 +418,15 @@ Carried forward: recovery mechanics, the `transaction:false` rule, squawk.
 - [ ] query function (function that creates our transaction and passes it to a
   callback) and tests
 - [ ] handler calls query function to create transaction
+- [ ] move SQL functions into the db package
+  - Can we use stored proceedures so we can keep the select functionality
+    fulling in SQL, allowing us to test them with pgTap? I imagine this might
+    make releasing new changes a bit of a pain because we would then require a
+    migration for any change to the data we retrieve or insert. But it would
+    allow us to test the SQL without doing it over a DB connection which would
+    be faster. The other downside is we may not be able to use PGTyped to
+    generate the types at that point (not sure). Maybe the better solution is a
+    TS lib in packages/db we can import into apps/api
 - AI: the Hono route, the client schema, their tests, following the conventions in `docs/conventions.md`.
 
 ### Done when

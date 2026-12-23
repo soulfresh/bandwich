@@ -1,4 +1,5 @@
 import { OpenAPIHono } from '@hono/zod-openapi';
+import { Pool } from 'pg';
 import { createPrivateApp } from './private-app.js';
 
 /**
@@ -9,7 +10,8 @@ import { createPrivateApp } from './private-app.js';
  */
 function buildApp() {
   const root = new OpenAPIHono();
-  const privateApp = createPrivateApp();
+  // Never queried here, so it never opens a connection.
+  const privateApp = createPrivateApp(new Pool());
   privateApp.get('/probe', (c) => c.json({ identity: c.var.identity }));
   root.route('/v1', privateApp);
   root.get('/public-probe', (c) => c.json({ identity: c.get('identity' as never) ?? null }));
