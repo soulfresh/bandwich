@@ -279,3 +279,68 @@ BEGIN
   RETURN QUERY SELECT * FROM roles_sequence_privileges('application', true);
 END
 $$ LANGUAGE plpgsql;
+
+
+-- What a login may SET ROLE to is decided by the session user, not the current
+-- role. The harness logs in as the superuser, who may switch to anything, so
+-- the tests below change the session user itself. Rolled back like SET ROLE.
+
+CREATE FUNCTION test_roles_app_cannot_set_role_owner() RETURNS SETOF TEXT AS $$
+BEGIN
+
+  SET SESSION AUTHORIZATION application;
+
+  RETURN NEXT is(session_user::text, 'application', 'the session belongs to application');
+
+  RETURN NEXT throws_ok(
+    'SET ROLE owner',
+    'permission denied to set role "owner"',
+    'application cannot switch to owner'
+  );
+
+  RETURN NEXT is(current_user::text, 'application', 'still running as application');
+
+  -- Control: application can switch to a role it belongs to, so the refusal
+  -- above is about owner and not about SET ROLE in general.
+  RETURN NEXT lives_ok('SET ROLE write', 'application can switch to write');
+
+END
+$$ LANGUAGE plpgsql;
+
+
+-- Migrations rely on the session being switched to owner. If it is not, a
+-- migration must fail rather than leave a table owned by migrator, which the
+-- default privileges would not cover.
+CREATE FUNCTION test_roles_migrator_creates_tables_only_as_owner() RETURNS SETOF TEXT AS $$
+BEGIN
+
+  SET SESSION AUTHORIZATION migrator;
+  SET ROLE owner;
+
+  RETURN NEXT is(session_user::text, 'migrator', 'the session belongs to migrator');
+
+  CREATE TABLE created_as_owner (id int);
+
+  RETURN NEXT table_owner_is(
+    'created_as_owner',
+    'owner',
+    'a table migrator creates after SET ROLE owner is owned by owner'
+  );
+
+  RESET ROLE;
+
+  RETURN NEXT is(current_user::text, 'migrator', 'running as migrator after RESET ROLE');
+
+  RETURN NEXT throws_ok(
+    'CREATE TABLE created_as_migrator (id int)',
+    'permission denied for schema public',
+    'migrator cannot create a table after RESET ROLE'
+  );
+
+  RETURN NEXT hasnt_table(
+    'created_as_migrator',
+    'no table was left behind by migrator'
+  );
+
+END
+$$ LANGUAGE plpgsql;

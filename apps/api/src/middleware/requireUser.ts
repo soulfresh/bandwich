@@ -1,11 +1,12 @@
 import { defineMiddleware } from 'hono/handler';
 import type { Pool } from 'pg';
-import type { Users } from '@bandwich/types';
+import { getUserIdForAuthId } from '@bandwich/db';
+import type { UsersId } from '@bandwich/types';
 import { ApiHttpError } from '../errors.js';
 import type { AuthEnv } from './auth.js';
 
 export interface UserIdentity {
-  id: string;
+  id: UsersId;
 }
 
 export interface UserEnv {
@@ -24,21 +25,14 @@ export const createRequireUserMiddleware = (pool: Pool) => {
     // This will throw a 500 if the auth middleware hasn't run yet, which is what we want.
     const authId = c.var.identity.authId;
 
-    const userResult = await pool.query<Pick<Users, 'id'>>(
-      'SELECT id FROM users WHERE auth_id = $1',
-      [authId],
-    );
+    const id = await getUserIdForAuthId(pool, authId);
 
-    const user = userResult.rows.at(0);
-
-    if (!user) {
-      // TODO Log why we threw this.
+    if (id === null) {
+      console.log(`No user with authId ${authId} in the database`);
       throw new ApiHttpError(403, 'account_not_found', 'Account not found');
     }
 
-    c.set('user', {
-      id: user.id,
-    });
+    c.set('user', { id });
 
     await next();
   });

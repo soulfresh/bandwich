@@ -1,3 +1,4 @@
+import type { UsersId } from '@bandwich/types';
 import { Hono } from 'hono';
 import { onError } from '../errors.js';
 import { fakePool } from '../testing/fake-pool.js';
@@ -20,7 +21,7 @@ function buildApp({ withUser = true } = {}) {
   app.onError(onError);
   if (withUser) {
     app.use('*', async (c, next) => {
-      c.set('user', { id: 'user-1' });
+      c.set('user', { id: 'user-1' as UsersId });
       await next();
     });
   }

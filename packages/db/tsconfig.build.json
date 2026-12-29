@@ -1,0 +1,7 @@
+{
+  // The compiled library in src/. The seed scripts are never compiled.
+  "extends": "@bandwich/config-typescript/node.json",
+  "compilerOptions": { "rootDir": "src", "outDir": "dist" },
+  "include": ["src"],
+  "exclude": ["src/**/*.test.ts", "src/testing/**"]
+}

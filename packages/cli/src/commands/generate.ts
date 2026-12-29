@@ -1,5 +1,12 @@
 import type { Command } from 'commander';
-import { dbmate, generateTypes, runSteps, startPostgres, type Invocation } from './run.ts';
+import {
+  dbmate,
+  generateQueries,
+  generateTypes,
+  runSteps,
+  startPostgres,
+  type Invocation,
+} from './run.ts';
 
 /**
  * Migration names become part of the file name dbmate creates
@@ -30,6 +37,15 @@ export function buildTypesInvocations(): Invocation[] {
   return [startPostgres(), generateTypes()];
 }
 
+/**
+ * Map `bw generate queries` onto starting the dev database and running
+ * PgTyped. Does not migrate: queries are checked against the database as it
+ * is. With `watch`, keeps running and regenerates when a .sql file changes.
+ */
+export function buildQueriesInvocations(options: { watch?: boolean }): Invocation[] {
+  return [startPostgres(), options.watch ? generateQueries('--watch') : generateQueries()];
+}
+
 export function registerGenerate(program: Command, repoRoot: string): void {
   const generate = program
     .command('generate')
@@ -41,13 +57,20 @@ export function registerGenerate(program: Command, repoRoot: string): void {
 Examples:
   ./bw generate db migration create_users   new dbmate migration in packages/db/migrations
   ./bw gen db migration add_bands           same, short form
-  ./bw gen types                            regenerate packages/types from the dev database`,
+  ./bw gen types                            regenerate packages/types from the dev database
+  ./bw gen queries                          regenerate the query functions in packages/db`,
     );
 
   generate
     .command('types')
     .description('regenerate packages/types (TypeScript and Zod) from the dev database with Kanel')
     .action(() => runSteps(buildTypesInvocations(), repoRoot));
+
+  generate
+    .command('queries')
+    .description('regenerate typed functions from packages/db/src/queries/*.sql with PgTyped')
+    .option('-w, --watch', 'keep running and regenerate when a .sql file changes')
+    .action((options: { watch?: boolean }) => runSteps(buildQueriesInvocations(options), repoRoot));
 
   const db = generate.command('db').description('generators for packages/db');
 
