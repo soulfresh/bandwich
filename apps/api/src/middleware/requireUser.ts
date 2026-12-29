@@ -28,7 +28,7 @@ export const createRequireUserMiddleware = (pool: Pool) => {
     const id = await getUserIdForAuthId(pool, authId);
 
     if (id === null) {
-      // TODO Log why we threw this.
+      console.log(`No user with authId ${authId} in the database`);
       throw new ApiHttpError(403, 'account_not_found', 'Account not found');
     }
 
