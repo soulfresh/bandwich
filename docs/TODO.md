@@ -496,6 +496,22 @@ instance and Cloud Run service; production repeats the same setup.
 
 - **Firebase Auth and request identity.** Skipped here so the API-to-database flow can be seen whole first. The role layout in step 2 does not depend on it, but per-user RLS does. Open question carried forward: how a verified uid reaches PostgreSQL on a pooled connection.
 - **Bands and membership.** First multi-tenant tables, first RLS policies, first cross-tenant tests. Replaces the scaffold endpoint.
+  - [ ] Make creating a band safe to retry, before the endpoint ships. If the
+    connection drops while `COMMIT` waits for its reply, or the phone loses
+    the API's response, the band may be saved while the user sees an error. A
+    retry must not create a second band. Leaning towards an idempotency key
+    sent by the client; `pg_xact_status` only covers the `COMMIT` case and
+    cannot recognise a retry.
+    - Decide: who generates the key and when; what it is unique within;
+      whether it is saved in the same transaction as the band; what a retry
+      gets back; what happens if the same key arrives with different data, or
+      twice at once; how long keys are kept.
+    - Done when a test creates a band, discards the response, sends the same
+      request again, and finds one band. A second test sends both at once.
+    - Read: [Stripe-like idempotency keys in Postgres](https://brandur.org/idempotency-keys)
+      (look for the simpler approach when all the work is in one database) and
+      [Traceable commit](https://www.enterprisedb.com/blog/traceable-commit-postgresql-10)
+      for background on `pg_xact_status`, under its older name `txid_status`.
 
 ## Beyond this milestone
 
