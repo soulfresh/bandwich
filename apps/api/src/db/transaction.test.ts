@@ -1,5 +1,5 @@
 import type { Pool } from 'pg';
-import { fakePool } from '../testing/fake-pool.js';
+import { fakePool, type FakeReply } from '../testing/fake-pool.js';
 import { TransactionAbortedError, withTransaction } from './transaction.js';
 
 describe('withTransaction', () => {
@@ -89,6 +89,32 @@ describe('withTransaction', () => {
     expect(logged.mock.calls).toEqual([
       ['Client error while checked out of pool: Connection terminated unexpectedly'],
     ]);
+  });
+
+  // Clients are reused, so a listener left behind would pile up on each checkout.
+  test.each<{ outcome: string; replies: Record<string, FakeReply>; fails: boolean }>([
+    { outcome: 'the transaction commits', replies: {}, fails: false },
+    { outcome: 'the callback fails', replies: {}, fails: true },
+    {
+      outcome: 'ROLLBACK fails',
+      replies: { ROLLBACK: new Error('connection terminated') },
+      fails: true,
+    },
+  ])('removes its error listener when $outcome', async ({ replies, fails }) => {
+    const { pool, client } = fakePool(replies);
+    let duringCallback = 0;
+
+    const [settled] = await Promise.allSettled([
+      withTransaction(pool, async () => {
+        duringCallback = client.listenerCount('error');
+        if (fails) throw new Error('callback failed');
+      }),
+    ]);
+
+    expect(settled.status).toBe(fails ? 'rejected' : 'fulfilled');
+    // Without this, never adding a listener would pass too.
+    expect(duringCallback).toBe(1);
+    expect(client.listenerCount('error')).toBe(0);
   });
 
   test('rejects without releasing anything when no client can be checked out', async () => {
