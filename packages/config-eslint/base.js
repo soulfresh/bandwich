@@ -24,6 +24,17 @@ export default defineConfig(
     },
   },
   {
+    // Type-aware rules. Scoped to TypeScript so plain JS config files, which
+    // no tsconfig includes, are not handed to the project service.
+    files: ['**/*.{ts,tsx}'],
+    languageOptions: {
+      parserOptions: { projectService: true },
+    },
+    rules: {
+      '@typescript-eslint/no-floating-promises': 'error',
+    },
+  },
+  {
     // CommonJS config files (e.g. jest.config.cjs) use require/module.
     files: ['**/*.cjs'],
     rules: { 'no-undef': 'off', '@typescript-eslint/no-require-imports': 'off' },

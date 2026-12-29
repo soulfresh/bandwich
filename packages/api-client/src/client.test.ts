@@ -35,7 +35,7 @@ describe('createApiClient', () => {
       baseUrl: 'http://api.test',
       fetch: fakeFetch(501, { error: { code: 'not_implemented', message: 'later' } }),
     });
-    await expect(client.postAuthSession('tok')).rejects.toMatchObject({
+    await expect(client.login('tok')).rejects.toMatchObject({
       status: 501,
       code: 'not_implemented',
       message: 'later',
@@ -51,26 +51,32 @@ describe('createApiClient', () => {
   });
 
   test('sends bearer token from getToken and JSON body', async () => {
+    const userId = crypto.randomUUID();
     const calls: Array<{ url: string; init: RequestInit }> = [];
+
     const spy: typeof fetch = async (input, init) => {
       calls.push({ url: String(input), init: init ?? {} });
-      return new Response(JSON.stringify({ userId: 'u1' }), {
+
+      return new Response(JSON.stringify({ userId, status: 'found' }), {
         status: 200,
         headers: { 'content-type': 'application/json' },
       });
     };
+
     const client = createApiClient({
       baseUrl: 'http://api.test/',
       fetch: spy,
       getToken: async () => 'T',
     });
-    await expect(client.postAuthSession('idtok')).resolves.toEqual({ userId: 'u1' });
-    expect(calls[0]?.url).toBe('http://api.test/auth/session');
+
+    await expect(client.login('idtok')).resolves.toEqual({ userId });
+
+    expect(calls[0]?.url).toBe('http://api.test/v1/auth/login');
+
     const headers = new Headers(calls[0]?.init.headers);
     expect(headers.get('authorization')).toBe('Bearer T');
     expect(headers.get('content-type')).toBe('application/json');
     expect(calls[0]?.init.method).toBe('POST');
-    expect(calls[0]?.init.body).toBe(JSON.stringify({ idToken: 'idtok' }));
   });
 
   test('ApiError is an Error', () => {

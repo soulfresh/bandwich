@@ -10,7 +10,7 @@ function getAdminApp(): App {
     app = existing;
     return app;
   }
-  const projectId = process.env['FIREBASE_PROJECT_ID'];
+  const projectId = process.env.FIREBASE_PROJECT_ID;
   app = initializeApp(projectId ? { projectId } : undefined);
   return app;
 }

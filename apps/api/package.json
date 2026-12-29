@@ -14,10 +14,13 @@
   },
   "dependencies": {
     "@bandwich/api-client": "workspace:*",
+    "@bandwich/types": "workspace:*",
     "@hono/node-server": "^2.1.11",
+    "@hono/swagger-ui": "^0.6.4",
     "@hono/zod-openapi": "^1.6.4",
     "firebase-admin": "^14.6.0",
     "hono": "^5.0.0",
+    "pg": "^8.23.1",
     "zod": "catalog:"
   },
   "devDependencies": {

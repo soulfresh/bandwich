@@ -10,23 +10,13 @@ import { compose, dbmate, generateTypes, runSteps, startPostgres, type Invocatio
  *   regenerate packages/types. `migrate` rather than `up` because the
  *   database already exists.
  * - status: applied and pending migrations.
- * - reset: wipe the dev data volume so the role bootstrap reruns, start
- *   PostgreSQL, apply every migration, regenerate types. The local answer to "undo" in a
- *   forward-only scheme.
  */
-export function buildDbInvocations(action: 'migrate' | 'status' | 'reset'): Invocation[] {
+export function buildDbInvocations(action: 'migrate' | 'status'): Invocation[] {
   switch (action) {
     case 'migrate':
       return [startPostgres(), dbmate('migrate'), generateTypes()];
     case 'status':
       return [startPostgres(), dbmate('status')];
-    case 'reset':
-      return [
-        { command: 'docker', args: ['compose', 'down', '--volumes', '--remove-orphans'] },
-        startPostgres(),
-        dbmate('migrate'),
-        generateTypes(),
-      ];
   }
 }
 
@@ -59,6 +49,23 @@ export function buildSeedInvocations(options: SeedOptions): Invocation[] {
     },
     { command: 'pnpm', args: ['--filter', '@bandwich/db', 'seed', '--', ...args] },
   ];
+}
+
+/**
+ * Map `bw db reset` onto: wipe the dev data volume so the role bootstrap
+ * reruns, start PostgreSQL, apply every migration, regenerate types, then
+ * seed with the default seed unless seeding is off. The local answer to
+ * "undo" in a forward-only scheme.
+ */
+export function buildResetInvocations(options: { seed: boolean }): Invocation[] {
+  const reset = [
+    compose('down', '--volumes', '--remove-orphans'),
+    startPostgres(),
+    dbmate('migrate'),
+    generateTypes(),
+  ];
+  // The seed steps start with startPostgres(), which the reset already did.
+  return options.seed ? [...reset, ...buildSeedInvocations({}).slice(1)] : reset;
 }
 
 /** `bw db psql` connects as this role unless --user is given: the role the API and seed use. */
@@ -135,13 +142,18 @@ export function registerDb(program: Command, repoRoot: string): void {
 
   db.command('reset')
     .description(
-      'wipe the dev database volume, rerun the role bootstrap, apply every migration, regenerate types',
+      'wipe the dev database volume, rerun the role bootstrap, apply every migration, regenerate types, seed',
     )
     .option('-y, --yes', 'do not ask for confirmation')
-    .action(async function (this: Command, options: { yes?: boolean }) {
+    .option('--no-seed', 'skip seeding after the migrations')
+    .addHelpText(
+      'after',
+      '\nSeeds with the defaults of `bw db seed`; --seed and --user-count are not accepted here.\nFor other values, run `bw db reset --no-seed`, then `bw db seed --seed <n> --user-count <n>`.',
+    )
+    .action(async function (this: Command, options: { yes?: boolean; seed: boolean }) {
       if (!options.yes && !(await confirmReset())) {
         this.error('reset cancelled; pass --yes to skip the prompt', { exitCode: 1 });
       }
-      runSteps(buildDbInvocations('reset'), repoRoot);
+      runSteps(buildResetInvocations({ seed: options.seed }), repoRoot);
     });
 }

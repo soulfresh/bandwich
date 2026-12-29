@@ -33,17 +33,7 @@ Carried forward: recovery mechanics, the `transaction:false` rule, squawk.
   without touching the schema; a pre-deploy snapshot is the recovery path for a
   migration that fails, not a general undo, since restoring it discards every
   write since it was taken.
-- [ ] Recovery mechanics (carried to the deploy milestone). Leaning PITR over a
-  per-deploy backup: it needs automated backups and WAL archiving enabled at
-  instance creation (Terraform), gives a 1-7 day window, and removes the backup
-  step from deploys. A PITR always clones to a new instance (about 10 minutes
-  for a small database). Script the whole drill: clone, repoint the API's
-  instance pointer, re-grant IAM-level connect access, decide whether writes
-  are frozen during the restore, keep the old instance for forensics.
-  Rehearse on staging and time it.
 - [x] Transactions on by default, with `transaction:false` per file when needed
-- [ ] The rule for writing a `transaction:false` file so a rerun after partial
-  failure is safe (dbmate records nothing on failure and replays the file).
 - [x] Migrations live in `packages/db/migrations`. `schema.sql` is committed so
   the current shape is readable without running anything. CI migrates a fresh
   container, dumps, and fails on a diff. Pin the `pg_dump` client to 18
@@ -54,7 +44,7 @@ Carried forward: recovery mechanics, the `transaction:false` rule, squawk.
   - id: uuid primary key, database-generated with `uuidv7()` (opaque in URLs,
     time-ordered for index locality; leaks creation time, accepted). Client-
     supplied ids can be added later without a schema change.
-  - first name: string nullable
+  - first name: string not null
   - last name: string nullable
   - email: `citext`, non-null, unique, stored lowercase (2026-12-18).
     `citext` makes every comparison case-insensitive at the column, so no
@@ -166,22 +156,6 @@ Carried forward: recovery mechanics, the `transaction:false` rule, squawk.
   for identifiers). Reset with `docker compose down -v`. The script must be
   executable on the host: Docker Desktop reports every mounted file as
   executable to the entrypoint's `-x` test, then enforces the real mode.
-- [ ] Where role definitions live, on Cloud SQL. There is no init hook. Login
-  users probably come from Terraform (`google_sql_user`, password or IAM);
-  groups, memberships, and the database-level grants are SQL run once through
-  the Auth Proxy as `postgres`. The file has two lifecycles: roles are
-  cluster-level and run once per cluster; the REVOKE, CONNECT, schema grants,
-  and default privileges are per database and run once per database (a second
-  database on one cluster, such as a per-run test database, needs only the
-  second half). Decide whether to split the file along that line.
-- [ ] Forward-only evolution of roles after production exists. Not a dbmate
-  migration: `pg_dump` does not capture roles so `schema.sql` cannot police
-  them, `CREATE ROLE` needs `CREATEROLE` on the CI credential, history is
-  tracked per database, and passwords cannot be committed. Database-level
-  grants fail none of those tests and can live beside the DDL that needs them.
-  Options for the cluster half: a second dbmate sequence (`--migrations-dir`,
-  `--migrations-table`) run by the environment script, or numbered scripts
-  with a marker table.
 - [x] How the app role gets privileges on tables created by future migrations
   (2026-12-18). `ALTER DEFAULT PRIVILEGES FOR ROLE owner`. These apply only to
   objects whose creating role is `owner`, not its members, which is why the
@@ -202,13 +176,10 @@ Carried forward: recovery mechanics, the `transaction:false` rule, squawk.
   second extension is needed. Facts: a trusted extension's objects are owned
   by the bootstrap superuser regardless of who installs it, so the right
   assertion is that `pg_extension` lists it, not who owns its functions.
-  Assumption to verify on the first staging instance: Cloud SQL lets a role
-  with CREATE on the database install a trusted, allowlisted extension
-  without `cloudsqlsuperuser`. If not, fall back to the bootstrap option.
-  Tests to write first: `application`, `write`, `readonly` cannot
-  `CREATE EXTENSION`; `owner` can; after migrations `pg_extension` lists
-  `citext`. Not installed yet; failing tests come first.
-- [ ] Least-privilege leftovers, decided to leave for now and assert in tests:
+  One assumption is verified on staging (step 7). Tests to write first:
+  `application`, `write`, `readonly` cannot `CREATE EXTENSION`; `owner`
+  can; after migrations `pg_extension` lists `citext`.
+- [x] Least-privilege leftovers, decided to leave for now and assert in tests:
   PUBLIC keeps USAGE on the `public` schema (`=U` in `\dn+`); PUBLIC keeps
   CONNECT on the `postgres` and `template1` databases (tools such as `dbmate
   create`, `createdb`, and the Terraform provider connect to `postgres`, and
@@ -241,9 +212,9 @@ Carried forward: recovery mechanics, the `transaction:false` rule, squawk.
   - [x] `application` cannot create a table. `migrator` cannot either without
     switching (red-checked with `INHERIT TRUE`). `readonly` and `write`
     cannot. `owner` can.
-  - `application` cannot `SET ROLE owner`.
-  - `migrator` can `SET ROLE owner` and `SET ROLE readonly`.
-  - A table created after `SET ROLE owner` is owned by `owner`; one created
+  - [ ] `application` cannot `SET ROLE owner`.
+  - [x] `migrator` can `SET ROLE owner` and `SET ROLE readonly`.
+  - [ ] A table created after `SET ROLE owner` is owned by `owner`; one created
     after `RESET ROLE` as `migrator` is not (the mistake the connection option
     prevents).
 
@@ -313,13 +284,12 @@ Carried forward: recovery mechanics, the `transaction:false` rule, squawk.
 ### Learn
 
 - PostgreSQL docs: `CREATE ROLE`, `GRANT`, `ALTER DEFAULT PRIVILEGES`, ownership and what owners can do regardless of grants, `NOLOGIN`, `BYPASSRLS`, `FORCE ROW LEVEL SECURITY` (for later, but understand now why owners bypass RLS).
-- Cloud SQL: `cloudsqlsuperuser`, what the default `postgres` user can and cannot do, IAM database authentication.
 - Testing: pgTAP, Testcontainers, disposable databases per test run.
 - psql: `\du`, `\drg` (memberships moved here in 16), `\l`, `\dn+`, `\dp`,
   `\ddp`, `\c db role`, `\conninfo`; start with `-E` to see the catalog
   query behind each. Access lists read `grantee=privs/grantor`; an empty
   grantee is PUBLIC.
-- Search terms: "postgres table owner bypass row level security", "alter default privileges for role", "cloudsqlsuperuser limitations", "pgTAP tutorial".
+- Search terms: "postgres table owner bypass row level security", "alter default privileges for role", "pgTAP tutorial".
 
 ### Build
 
@@ -383,10 +353,20 @@ Carried forward: recovery mechanics, the `transaction:false` rule, squawk.
 ### Decide (human)
 
 - [ ] What valid user data looks like (the invariants a factory must respect).
-- [ ] Deterministic fixtures for tests vs volume generation for performance experiments: same tool or two?
-- [ ] Where seeds run: a dbmate-adjacent script, a `packages/db` export (`@bandwich/db/seed`), or part of the test harness. Which role runs them.
-- [ ] Whether `zod-fixture` fits (check it supports the current Zod major), or a hand-written factory is simpler.
-- [ ] Packaging: a separate package or an export subpath such as `@bandwich/db/mocks`.
+  - What are the invariants?
+- [x] Deterministic fixtures for tests vs volume generation for performance
+  experiments: same tool or two?
+  - One factory with `--seed` for repeatable data and `--user-count` for volume
+- [x] Where seeds run: a dbmate-adjacent script, a `packages/db` export
+  (`@bandwich/db/seed`), or part of the test harness. Which role runs them.
+  - `bw db seed` generates and inserts seeds
+  - Run as application so seeds only sees what application can see and modify
+- [x] Whether `zod-fixture` fits (check it supports the current Zod major), or a
+  hand-written factory is simpler.
+  - Fishery and Faker
+- [x] Packaging: a separate package or an export subpath such as
+  `@bandwich/db/mocks`.
+  - separate `@bandwich/fixtures` package
 
 ### Build
 
@@ -394,9 +374,9 @@ Carried forward: recovery mechanics, the `transaction:false` rule, squawk.
 - [x] AI (2026-12-19): `@bandwich/fixtures` (Fishery + Faker), TypeScript and
   `pg` in `packages/db`, `seed/` wiring, `./bw db seed [--user-count N]
   [--seed N]` with a fixed default seed so dev data is the same every run.
-- [ ] Human: `insertUsers` in `packages/db/seed/users.ts`, including what a
+- [x] Human: `insertUsers` in `packages/db/seed/users.ts`, including what a
   second seed run into a non-empty database does.
-- [ ] AI, after `insertUsers` exists: `./bw db reset` seeds by default (as
+- [x] AI (2026-12-22), after `insertUsers` exists: `./bw db reset` seeds by default (as
   Rails `db:reset` and Prisma `migrate reset` do) with `--no-seed` to skip.
   Deferred so reset does not fail at its last step against the stub.
 
@@ -408,19 +388,45 @@ Carried forward: recovery mechanics, the `transaction:false` rule, squawk.
 
 ### Decide (human)
 
-- [ ] The shape of the data-access interface in `packages/db` that handlers call. Raw SQL is the plan; decide how queries are organised, typed, and tested. PGTyped would type raw query inputs and results but its last release was March 2025; weigh alternatives.
-- [ ] Connection configuration: pool size against the db-f1-micro limit (~25 connections), timeouts, how the API gets credentials locally and on Cloud Run.
-- [ ] Error handling at the boundary: what a database error becomes in the API's error envelope.
-- [ ] Mark the users-list endpoint as a scaffold to be removed or restricted when membership and auth land. It leaks every user by design.
+- [ ] The shape of the data-access interface in `packages/db` that handlers
+  call. Raw SQL is the plan; decide how queries are organised, typed, and
+  tested. PGTyped would type raw query inputs and results but its last release
+  was March 2025; weigh alternatives.
+- [ ] Connection configuration, locally: pool settings (max, connection and
+  idle timeouts) read from environment variables with small local defaults,
+  and how the API gets its credentials from the dev container. Production
+  values are measured in step 7.
+- [ ] Error handling at the boundary: what a database error becomes in the API's
+  error envelope.
+- [ ] Mark the users-list endpoint as a scaffold to be removed or restricted
+  when membership and auth land. It leaks every user by design.
+- [ ] In addition to auth, how do we do email verification before signup
+  completes?
 
 ### Learn
 
-- `pg` pool behaviour, Cloud SQL connection limits, Cloud SQL connectors from Cloud Run.
-- Search terms: "node-postgres pool size", "Cloud SQL max_connections db-f1-micro", "cloud run cloud sql connector node".
+- `pg` pool behaviour: checkout and release, what happens when the pool is
+  exhausted, idle connections.
+- Search terms: "node-postgres pool checkout release", "postgres connection
+  count vs throughput".
 
 ### Build
 
 - Human: the interface and its first query.
+- [x] /auth/login response schema and tests
+- [x] auth middleware with hardcoded `authId` and `email`
+- [ ] query function (function that creates our transaction and passes it to a
+  callback) and tests
+- [ ] handler calls query function to create transaction
+- [ ] move SQL functions into the db package
+  - Can we use stored proceedures so we can keep the select functionality
+    fulling in SQL, allowing us to test them with pgTap? I imagine this might
+    make releasing new changes a bit of a pain because we would then require a
+    migration for any change to the data we retrieve or insert. But it would
+    allow us to test the SQL without doing it over a DB connection which would
+    be faster. The other downside is we may not be able to use PGTyped to
+    generate the types at that point (not sure). Maybe the better solution is a
+    TS lib in packages/db we can import into apps/api
 - AI: the Hono route, the client schema, their tests, following the conventions in `docs/conventions.md`.
 
 ### Done when
@@ -428,11 +434,84 @@ Carried forward: recovery mechanics, the `transaction:false` rule, squawk.
 - `curl` against the local API returns the seeded users, through the app role.
 - The API's tests pass without a superuser connection.
 
+## 6. Finalize
+
+- [ ] The rule for writing a `transaction:false` file so a rerun after partial
+  failure is safe (dbmate records nothing on failure and replays the file).
+
+## 7. Staging environment
+
+After the endpoint works locally. Everything here needs a real Cloud SQL
+instance and Cloud Run service; production repeats the same setup.
+
+### Decide and verify (human)
+
+- [ ] Deployment pipeline: Cloud SQL instance, migration as a Cloud Run Job
+  run with `--wait` before the service deploys, same image for both.
+  Terraform for roles and instance.
+- [ ] Pool sizing: measure `max_connections`, `superuser_reserved_connections`,
+  `reserved_connections` and Cloud SQL's own connections on the instance; size
+  the per-instance pool against Cloud Run max instances, including revision
+  overlap during a deploy, the migration job, and a psql session.
+- [ ] How the API gets database credentials on Cloud Run (connector, Auth
+  Proxy, IAM database authentication).
+- [ ] Cloud SQL lets a role with CREATE on the database install a trusted,
+  allowlisted extension without `cloudsqlsuperuser`. If not, fall back to
+  installing extensions from the bootstrap (see step 2).
+- [ ] Where role definitions live, on Cloud SQL. There is no init hook. Login
+  users probably come from Terraform (`google_sql_user`, password or IAM);
+  groups, memberships, and the database-level grants are SQL run once through
+  the Auth Proxy as `postgres`. The file has two lifecycles: roles are
+  cluster-level and run once per cluster; the REVOKE, CONNECT, schema grants,
+  and default privileges are per database and run once per database (a second
+  database on one cluster, such as a per-run test database, needs only the
+  second half). Decide whether to split the file along that line.
+- [ ] Forward-only evolution of roles after production exists. Not a dbmate
+  migration: `pg_dump` does not capture roles so `schema.sql` cannot police
+  them, `CREATE ROLE` needs `CREATEROLE` on the CI credential, history is
+  tracked per database, and passwords cannot be committed. Database-level
+  grants fail none of those tests and can live beside the DDL that needs them.
+  Options for the cluster half: a second dbmate sequence (`--migrations-dir`,
+  `--migrations-table`) run by the environment script, or numbered scripts
+  with a marker table.
+- [ ] Recovery mechanics. Leaning PITR over a per-deploy backup: it needs
+  automated backups and WAL archiving enabled at instance creation
+  (Terraform), gives a 1-7 day window, and removes the backup step from
+  deploys. A PITR always clones to a new instance (about 10 minutes
+  for a small database). Script the whole drill: clone, repoint the API's
+  instance pointer, re-grant IAM-level connect access, decide whether writes
+  are frozen during the restore, keep the old instance for forensics.
+  Rehearse on staging and time it.
+
+### Learn
+
+- Cloud SQL: `cloudsqlsuperuser`, what the default `postgres` user can and
+  cannot do, IAM database authentication, the extension allowlist and config
+  defaults that differ from the stock image. Anything that needs superuser
+  locally will not port.
+- Search terms: "Cloud SQL quotas and limits max_connections", "cloud run
+  cloud sql connector node", "cloudsqlsuperuser limitations".
+
 ## Next milestones
 
 - **Firebase Auth and request identity.** Skipped here so the API-to-database flow can be seen whole first. The role layout in step 2 does not depend on it, but per-user RLS does. Open question carried forward: how a verified uid reaches PostgreSQL on a pooled connection.
 - **Bands and membership.** First multi-tenant tables, first RLS policies, first cross-tenant tests. Replaces the scaffold endpoint.
-- **Deployment pipeline.** Cloud SQL instance, migration as a Cloud Run Job run with `--wait` before the service deploys, same image for both. Terraform for roles and instance.
+  - [ ] Make creating a band safe to retry, before the endpoint ships. If the
+    connection drops while `COMMIT` waits for its reply, or the phone loses
+    the API's response, the band may be saved while the user sees an error. A
+    retry must not create a second band. Leaning towards an idempotency key
+    sent by the client; `pg_xact_status` only covers the `COMMIT` case and
+    cannot recognise a retry.
+    - Decide: who generates the key and when; what it is unique within;
+      whether it is saved in the same transaction as the band; what a retry
+      gets back; what happens if the same key arrives with different data, or
+      twice at once; how long keys are kept.
+    - Done when a test creates a band, discards the response, sends the same
+      request again, and finds one band. A second test sends both at once.
+    - Read: [Stripe-like idempotency keys in Postgres](https://brandur.org/idempotency-keys)
+      (look for the simpler approach when all the work is in one database) and
+      [Traceable commit](https://www.enterprisedb.com/blog/traceable-commit-postgresql-10)
+      for background on `pg_xact_status`, under its older name `txid_status`.
 
 ## Beyond this milestone
 
@@ -462,6 +541,3 @@ not lost.
 - `transaction_timeout` (PostgreSQL 17+): whether migrations should bound total lock-holding time, not only each statement.
 - Squawk's timeout rules skip create-only migrations. Consider having `./bw gen db migration` write the `SET LOCAL` lines into every new file.
 - Backfills as batched jobs, then `ADD CONSTRAINT ... NOT VALID` + `VALIDATE CONSTRAINT`.
-- Cloud SQL extension allowlist and config defaults differ from the stock image.
-- Backup and point-in-time recovery: see the recovery mechanics item in step 1; rehearse before the first production migration.
-- Local-vs-production superuser differences: anything that needs superuser locally will not port.

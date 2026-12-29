@@ -1,4 +1,9 @@
-import { buildDbInvocations, buildPsqlInvocations, buildSeedInvocations } from './db.ts';
+import {
+  buildDbInvocations,
+  buildPsqlInvocations,
+  buildResetInvocations,
+  buildSeedInvocations,
+} from './db.ts';
 
 const START = { command: 'docker', args: ['compose', 'up', '-d', '--wait', 'postgres'] };
 const TYPES = { command: 'pnpm', args: ['--filter', '@bandwich/types', 'generate'] };
@@ -18,23 +23,35 @@ describe('buildDbInvocations', () => {
       { command: 'docker', args: ['compose', 'run', '--rm', 'dbmate', 'status'] },
     ]);
   });
+});
 
-  test('reset wipes the volume, starts postgres, migrates, then regenerates types', () => {
-    expect(buildDbInvocations('reset')).toEqual([
-      { command: 'docker', args: ['compose', 'down', '--volumes', '--remove-orphans'] },
-      START,
-      { command: 'docker', args: ['compose', 'run', '--rm', 'dbmate', 'migrate'] },
-      TYPES,
+const BUILD_DEPS = {
+  command: 'pnpm',
+  args: ['turbo', 'run', 'build', '--filter=@bandwich/db^...', '--output-logs=errors-only'],
+};
+
+describe('buildResetInvocations', () => {
+  const RESET = [
+    { command: 'docker', args: ['compose', 'down', '--volumes', '--remove-orphans'] },
+    START,
+    { command: 'docker', args: ['compose', 'run', '--rm', 'dbmate', 'migrate'] },
+    TYPES,
+  ];
+
+  test('wipes the volume, starts postgres, migrates, regenerates types, then seeds', () => {
+    expect(buildResetInvocations({ seed: true })).toEqual([
+      ...RESET,
+      BUILD_DEPS,
+      { command: 'pnpm', args: ['--filter', '@bandwich/db', 'seed', '--', '--seed', '1'] },
     ]);
+  });
+
+  test('stops after regenerating types when seeding is off', () => {
+    expect(buildResetInvocations({ seed: false })).toEqual(RESET);
   });
 });
 
 describe('buildSeedInvocations', () => {
-  const BUILD_DEPS = {
-    command: 'pnpm',
-    args: ['turbo', 'run', 'build', '--filter=@bandwich/db^...', '--output-logs=errors-only'],
-  };
-
   test('starts postgres, builds what the seed imports, then seeds with the default seed', () => {
     expect(buildSeedInvocations({})).toEqual([
       START,
