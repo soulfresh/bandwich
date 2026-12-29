@@ -9,7 +9,7 @@ const SHUTDOWN_DEADLINE_MS = 8_000;
 const connection = initDBConnection();
 
 const port = Number(process.env.PORT ?? 8080);
-const server = serve({ fetch: createApp(connection).fetch, port }, (info) => {
+const server = serve({ fetch: createApp(connection, true).fetch, port }, (info) => {
   console.log(`API listening on http://localhost:${info.port}`);
 });
 

@@ -9,7 +9,7 @@ import { createUserApp } from './user-app.js';
 import { registerLogin } from './routes/v1/auth/index.js';
 import { logger } from 'hono/logger';
 
-export function createApp(connection: Pool): OpenAPIHono {
+export function createApp(connection: Pool, enableLogging = false): OpenAPIHono {
   const app = new OpenAPIHono({
     defaultHook: (result, c) => {
       if (!result.success) {
@@ -23,7 +23,7 @@ export function createApp(connection: Pool): OpenAPIHono {
     },
   });
 
-  app.use(logger());
+  if (enableLogging) app.use(logger());
 
   const origins = (process.env.CORS_ORIGINS ?? '')
     .split(',')
