@@ -3,6 +3,10 @@ import { fakePool } from '../testing/fake-pool.js';
 import { TransactionAbortedError, withTransaction } from './transaction.js';
 
 describe('withTransaction', () => {
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
   test('commits and resolves to the callback result', async () => {
     const { pool, statements, release } = fakePool();
     const result = await withTransaction(pool, async (client) => {
@@ -67,6 +71,24 @@ describe('withTransaction', () => {
     await expect(rejection).rejects.toBeInstanceOf(AggregateError);
     await expect(rejection).rejects.toMatchObject({ errors: [failure, rollbackFailure] });
     expect(release).toHaveBeenCalledWith(rollbackFailure);
+  });
+
+  test('survives a connection error while the client is checked out', async () => {
+    const logged = jest.spyOn(console, 'error').mockImplementation(() => {});
+    const { pool, client } = fakePool();
+
+    const result = await withTransaction(pool, async () => {
+      // With no listener, emit() throws. In production pg emits this from a
+      // socket event, where nothing can catch it and the process crashes.
+      client.emit('error', new Error('Connection terminated unexpectedly'));
+      return 'still running';
+    });
+
+    // Resolving proves emit() did not throw: a throw would reject instead.
+    expect(result).toBe('still running');
+    expect(logged.mock.calls).toEqual([
+      ['Client error while checked out of pool: Connection terminated unexpectedly'],
+    ]);
   });
 
   test('rejects without releasing anything when no client can be checked out', async () => {

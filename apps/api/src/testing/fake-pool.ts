@@ -1,3 +1,4 @@
+import { EventEmitter } from 'node:events';
 import type { Pool, PoolClient } from 'pg';
 
 /** A canned answer for one SQL statement: a result with a command tag, or an error to throw. */
@@ -13,6 +14,9 @@ export type FakeReply = { command: string; rows?: unknown[] } | Error;
  * `poolQuery` and `clientQuery` are the mocks behind `pool.query` and
  * `client.query`, for asserting on parameters and on which one was used.
  *
+ * The client is a real EventEmitter, as in pg: emitting `error` on it throws
+ * when nothing is listening, which is what crashes the process in production.
+ *
  * Test-only: excluded from the build by tsconfig.build.json.
  */
 export function fakePool(replies: Record<string, FakeReply> = {}) {
@@ -26,7 +30,7 @@ export function fakePool(replies: Record<string, FakeReply> = {}) {
   };
   const poolQuery = jest.fn(answer);
   const clientQuery = jest.fn(answer);
-  const client = { query: clientQuery, release };
+  const client = Object.assign(new EventEmitter(), { query: clientQuery, release });
   const connect = jest.fn(async () => client);
   return {
     pool: { connect, query: poolQuery } as unknown as Pool,

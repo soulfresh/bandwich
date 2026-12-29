@@ -31,6 +31,16 @@ export async function withTransaction<T>(
   callback: (client: PoolClient) => Promise<T>,
 ): Promise<T> {
   const client = await pool.connect();
+
+  const onError = (error: Error) => {
+    console.error(`Client error while checked out of pool: ${error.message}`);
+  };
+
+  // Listen to errors on the client while it's checked out. This ensures we
+  // know about connection errors that happen while the client is in use and
+  // prevents the process from crashing on error.
+  client.on('error', onError);
+
   // Set when the connection must be destroyed rather than reused.
   let brokenBy: Error | undefined;
 
@@ -65,5 +75,7 @@ export async function withTransaction<T>(
     throw error;
   } finally {
     client.release(brokenBy);
+    // Stop listening to errors.
+    client.off('error', onError);
   }
 }
