@@ -69,7 +69,7 @@ describe('createApiClient', () => {
       getToken: async () => 'T',
     });
 
-    await expect(client.postAuthSession('idtok')).resolves.toEqual({ userId, status: 'found' });
+    await expect(client.postAuthSession('idtok')).resolves.toEqual({ userId });
 
     expect(calls[0]?.url).toBe('http://api.test/auth/session');
 
@@ -77,7 +77,6 @@ describe('createApiClient', () => {
     expect(headers.get('authorization')).toBe('Bearer T');
     expect(headers.get('content-type')).toBe('application/json');
     expect(calls[0]?.init.method).toBe('POST');
-    expect(calls[0]?.init.body).toBe(JSON.stringify({ idToken: 'idtok' }));
   });
 
   test('ApiError is an Error', () => {

@@ -1,6 +1,5 @@
 import { defineMiddleware } from 'hono/handler';
-import { Pool, type PoolClient } from 'pg';
-import { withTransaction } from '../db/transaction.js';
+import type { Pool, PoolClient } from 'pg';
 
 export type Queryable = Pool | PoolClient;
 
@@ -12,45 +11,26 @@ export interface Identity {
 export interface AuthEnv {
   Variables: {
     identity: Identity;
-    transaction: <T>(callback: (client: PoolClient) => Promise<T>) => Promise<T>;
   };
 }
 
-const poolMax = () => {
-  const max = Number(process.env.DB_POOL_MAX);
-  return max <= 0 || isNaN(max) ? 1 : max;
-};
-
-export const initDBConnection = () => {
-  return new Pool({
-    connectionString: process.env.DATABASE_URL,
-    max: poolMax(),
-  });
-};
-
 /**
- * Create a middleware to set the authenticated user's identity on transactions so they
- * are always available to logged in routes.
+ * Create a middleware that will verify the Firebase auth token and set the
+ * authenticated user's identity on context so it's always available to logged in
+ * routes.
  */
-export const createAuthMiddleware = (pool: Pool) => {
+export const createAuthMiddleware = () => {
   return defineMiddleware<AuthEnv>(async (c, next) => {
+    // TODO Verify the Firebase auth token and extract the user's identity from it.
     const email = 'foo@example.com';
     const authId = 'replace-with-your-firebase-uid';
+
+    // TODO Throw a 401 if the auth token is invalid or missing.
 
     c.set('identity', {
       email,
       authId,
     });
-
-    c.set('transaction', (callback) =>
-      withTransaction(pool, async (client) => {
-        // Add the email and auth id to the transaction context so they can be
-        // used for RSL.
-        client.query('SELECT set_config($1, $2, true)', ['auth.id', authId]);
-
-        return callback(client);
-      }),
-    );
 
     await next();
   });

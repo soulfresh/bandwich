@@ -21,6 +21,6 @@ describe('GET /health', () => {
     const res = await createApp(pool).request('/openapi.json');
     expect(res.status).toBe(200);
     const doc = (await res.json()) as { paths: Record<string, unknown> };
-    expect(Object.keys(doc.paths)).toEqual(expect.arrayContaining(['/health', '/v1/auth/session']));
+    expect(Object.keys(doc.paths)).toEqual(expect.arrayContaining(['/health', '/v1/auth/login']));
   });
 });

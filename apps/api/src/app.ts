@@ -4,8 +4,9 @@ import { cors } from 'hono/cors';
 import { envelope, onError } from './errors.js';
 import { registerHealth } from './routes/health.js';
 import { createPrivateApp } from './private-app.js';
-import { registerAuthSession } from './routes/v1/index.js';
 import type { Pool } from 'pg';
+import { createUserApp } from './user-app.js';
+import { registerLogin } from './routes/v1/auth/index.js';
 
 export function createApp(connection: Pool): OpenAPIHono {
   const app = new OpenAPIHono({
@@ -27,8 +28,17 @@ export function createApp(connection: Pool): OpenAPIHono {
     .filter(Boolean);
   app.use('*', cors({ origin: origins.length ? origins : '*' }));
 
+  // The Private app requires the user to be authenticated with Firebase but
+  // does not require that the user exists in our database.
   const privateApp = createPrivateApp(connection);
-  registerAuthSession(privateApp);
+  // registerSignup(privateApp);
+
+  // The User app requires that the user authenticated AND exists in our
+  // database already.
+  const userApp = createUserApp(connection);
+  registerLogin(userApp);
+  privateApp.route('/', userApp);
+
   app.route('/v1', privateApp);
 
   app.onError(onError);

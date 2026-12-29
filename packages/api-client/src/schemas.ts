@@ -3,7 +3,7 @@ import { z } from 'zod';
 export const HealthResponseSchema = z.object({ status: z.literal('ok') });
 export type HealthResponse = z.infer<typeof HealthResponseSchema>;
 
-export const AuthSessionRequestSchema = z.object({ idToken: z.string().min(1) });
+export const AuthSessionRequestSchema = z.object({});
 export type AuthSessionRequest = z.infer<typeof AuthSessionRequestSchema>;
 
 export const AuthStatusSchema = z.enum(['found', 'new', 'invited', 'changed', 'mismatched']).meta({
@@ -22,16 +22,17 @@ export const AuthStatusSchema = z.enum(['found', 'new', 'invited', 'changed', 'm
  */
 export type AuthStatus = z.infer<typeof AuthStatusSchema>;
 
-export const AuthSessionResponseSchema = z.discriminatedUnion('status', [
-  z.object({ status: z.literal(AuthStatusSchema.enum.found), userId: z.uuid() }),
-  z.object({ status: z.literal(AuthStatusSchema.enum.invited), userId: z.uuid() }),
-  // TODO Should this return tue userId eventually?
-  z.object({ status: z.literal(AuthStatusSchema.enum.new) }),
-  // TODO What to do with this? Should this return the userId? Figure out when
-  // we implement the route.
-  z.object({ status: z.literal(AuthStatusSchema.enum.changed) }),
-  z.object({ status: z.literal(AuthStatusSchema.enum.mismatched) }),
-]);
+export const AuthSessionResponseSchema = z.object({ userId: z.uuid() });
+// export const AuthSessionResponseSchema = z.discriminatedUnion('status', [
+// z.object({ status: z.literal(AuthStatusSchema.enum.found), userId: z.uuid() }),
+// z.object({ status: z.literal(AuthStatusSchema.enum.invited), userId: z.uuid() }),
+// // TODO Should this return tue userId eventually?
+// z.object({ status: z.literal(AuthStatusSchema.enum.new) }),
+// // TODO What to do with this? Should this return the userId? Figure out when
+// // we implement the route.
+// z.object({ status: z.literal(AuthStatusSchema.enum.changed) }),
+// z.object({ status: z.literal(AuthStatusSchema.enum.mismatched) }),
+// ]);
 export type AuthSessionResponse = z.infer<typeof AuthSessionResponseSchema>;
 
 export const ErrorEnvelopeSchema = z.object({

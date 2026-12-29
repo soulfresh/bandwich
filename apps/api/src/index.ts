@@ -1,8 +1,18 @@
 import { serve } from '@hono/node-server';
+import { Pool } from 'pg';
 import { createApp } from './app.js';
-// TODO Don't import from middleware/auth here. Move db setup somewhere that
-// makes sense to import here.
-import { initDBConnection } from './middleware/auth.js';
+
+const poolMax = () => {
+  const max = Number(process.env.DB_POOL_MAX);
+  return max <= 0 || isNaN(max) ? 1 : max;
+};
+
+export const initDBConnection = () => {
+  return new Pool({
+    connectionString: process.env.DATABASE_URL,
+    max: poolMax(),
+  });
+};
 
 // TODO What do we do about shutdown?
 const connection = initDBConnection();
