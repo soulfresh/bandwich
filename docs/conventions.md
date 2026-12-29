@@ -113,10 +113,10 @@ boundaries in `CLAUDE.md` take precedence over anything here.
   there first and imported by both the API and the client. The API never
   declares a wire shape of its own.
 - One file per route under `src/routes/`, in folders that mirror the URL
-  (`POST /v1/auth/session` is `src/routes/v1/auth/session.ts`), with its test
+  (`POST /v1/auth/login` is `src/routes/v1/auth/login.ts`), with its test
   beside it. Each exports a `register<Name>(app)` function that calls
   `app.openapi(createRoute(...), handler)`. A route's `path` is the URL after
-  its mount prefix (`/auth/session`, not `/v1/auth/session`).
+  its mount prefix (`/auth/login`, not `/v1/auth/login`).
 - Two apps. Public routes (`/health`, `/openapi.json`, `/docs`) register on
   the root app built by `createApp()` in `src/app.ts`. Routes that need a
   caller identity register on the private app from `createPrivateApp()` in

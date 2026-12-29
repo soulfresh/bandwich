@@ -413,7 +413,7 @@ Carried forward: recovery mechanics, the `transaction:false` rule, squawk.
 ### Build
 
 - Human: the interface and its first query.
-- [x] /auth/session response schema and tests
+- [x] /auth/login response schema and tests
 - [x] auth middleware with hardcoded `authId` and `email`
 - [ ] query function (function that creates our transaction and passes it to a
   callback) and tests

@@ -35,7 +35,7 @@ describe('createApiClient', () => {
       baseUrl: 'http://api.test',
       fetch: fakeFetch(501, { error: { code: 'not_implemented', message: 'later' } }),
     });
-    await expect(client.postAuthSession('tok')).rejects.toMatchObject({
+    await expect(client.login('tok')).rejects.toMatchObject({
       status: 501,
       code: 'not_implemented',
       message: 'later',
@@ -69,9 +69,9 @@ describe('createApiClient', () => {
       getToken: async () => 'T',
     });
 
-    await expect(client.postAuthSession('idtok')).resolves.toEqual({ userId });
+    await expect(client.login('idtok')).resolves.toEqual({ userId });
 
-    expect(calls[0]?.url).toBe('http://api.test/auth/session');
+    expect(calls[0]?.url).toBe('http://api.test/v1/auth/login');
 
     const headers = new Headers(calls[0]?.init.headers);
     expect(headers.get('authorization')).toBe('Bearer T');
