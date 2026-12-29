@@ -1,4 +1,4 @@
-import { buildTestInvocation } from './test.ts';
+import { buildQueryTestInvocations, buildTestInvocation } from './test.ts';
 
 describe('buildTestInvocation', () => {
   test('no package runs the whole Turbo test task', () => {
@@ -16,22 +16,25 @@ describe('buildTestInvocation', () => {
   });
 
   describe('db', () => {
+    /** What reaches the pgTAP runner, after the suite name and script path. */
+    const pgProveArgs = (rest: string[]) => buildTestInvocation('db', rest, {}).args.slice(2);
+
     test('runs the pgTAP runner verbosely by default', () => {
       expect(buildTestInvocation('db', [], {})).toEqual({
-        command: 'packages/db/scripts/test.sh',
-        args: ['--verbose'],
+        command: 'packages/db/scripts/with-test-db.sh',
+        args: ['pgtap', 'packages/db/scripts/test-pgtap.sh', '--verbose'],
       });
     });
 
     test('--quiet drops --verbose', () => {
       expect(buildTestInvocation('db', [], { quiet: true })).toEqual({
-        command: 'packages/db/scripts/test.sh',
-        args: [],
+        command: 'packages/db/scripts/with-test-db.sh',
+        args: ['pgtap', 'packages/db/scripts/test-pgtap.sh'],
       });
     });
 
     test('bare names map to /tests/<name>.sql', () => {
-      expect(buildTestInvocation('db', ['roles', 'isolation.sql'], {}).args).toEqual([
+      expect(pgProveArgs(['roles', 'isolation.sql'])).toEqual([
         '--verbose',
         '/tests/roles.sql',
         '/tests/isolation.sql',
@@ -39,32 +42,41 @@ describe('buildTestInvocation', () => {
     });
 
     test('--match is forwarded as one token and anchored to test functions', () => {
-      expect(buildTestInvocation('db', ['roles', '--match', 'readonly'], {}).args).toEqual([
+      expect(pgProveArgs(['roles', '--match', 'readonly'])).toEqual([
         '--verbose',
         '/tests/roles.sql',
         '--match=^test.*(readonly)',
       ]);
-      expect(buildTestInvocation('db', ['-x', 'owner|migrator', 'roles'], {}).args).toEqual([
+      expect(pgProveArgs(['-x', 'owner|migrator', 'roles'])).toEqual([
         '--verbose',
         '--match=^test.*(owner|migrator)',
         '/tests/roles.sql',
       ]);
-      expect(buildTestInvocation('db', ['--match=^test_roles'], {}).args).toEqual([
-        '--verbose',
-        '--match=^test_roles',
-      ]);
-      expect(buildTestInvocation('db', ['--match=readonly'], {}).args).toEqual([
-        '--verbose',
-        '--match=^test.*(readonly)',
-      ]);
+      expect(pgProveArgs(['--match=^test_roles'])).toEqual(['--verbose', '--match=^test_roles']);
+      expect(pgProveArgs(['--match=readonly'])).toEqual(['--verbose', '--match=^test.*(readonly)']);
     });
 
     test('paths and pg_prove options pass through untouched', () => {
-      expect(buildTestInvocation('db', ['/tests/roles.sql', '--timer'], {}).args).toEqual([
+      expect(pgProveArgs(['/tests/roles.sql', '--timer'])).toEqual([
         '--verbose',
         '/tests/roles.sql',
         '--timer',
       ]);
     });
+  });
+});
+
+describe('buildQueryTestInvocations', () => {
+  test('builds what the tests import, then passes arguments through to Jest', () => {
+    expect(buildQueryTestInvocations(['users', '--watch'])).toEqual([
+      {
+        command: 'pnpm',
+        args: ['turbo', 'run', 'build', '--filter=@bandwich/db^...', '--output-logs=errors-only'],
+      },
+      {
+        command: 'pnpm',
+        args: ['--filter', '@bandwich/db', 'test:queries', 'users', '--watch'],
+      },
+    ]);
   });
 });

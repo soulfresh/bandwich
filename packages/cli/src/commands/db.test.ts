@@ -7,13 +7,15 @@ import {
 
 const START = { command: 'docker', args: ['compose', 'up', '-d', '--wait', 'postgres'] };
 const TYPES = { command: 'pnpm', args: ['--filter', '@bandwich/types', 'generate'] };
+const QUERIES = { command: 'pnpm', args: ['--filter', '@bandwich/db', 'generate'] };
 
 describe('buildDbInvocations', () => {
-  test('migrate starts postgres, runs dbmate migrate, then regenerates types', () => {
+  test('migrate starts postgres, runs dbmate migrate, then regenerates types and queries', () => {
     expect(buildDbInvocations('migrate')).toEqual([
       START,
       { command: 'docker', args: ['compose', 'run', '--rm', 'dbmate', 'migrate'] },
       TYPES,
+      QUERIES,
     ]);
   });
 
@@ -36,9 +38,10 @@ describe('buildResetInvocations', () => {
     START,
     { command: 'docker', args: ['compose', 'run', '--rm', 'dbmate', 'migrate'] },
     TYPES,
+    QUERIES,
   ];
 
-  test('wipes the volume, starts postgres, migrates, regenerates types, then seeds', () => {
+  test('wipes the volume, starts postgres, migrates, regenerates types and queries, then seeds', () => {
     expect(buildResetInvocations({ seed: true })).toEqual([
       ...RESET,
       BUILD_DEPS,
@@ -46,7 +49,7 @@ describe('buildResetInvocations', () => {
     ]);
   });
 
-  test('stops after regenerating types when seeding is off', () => {
+  test('stops after regenerating when seeding is off', () => {
     expect(buildResetInvocations({ seed: false })).toEqual(RESET);
   });
 });

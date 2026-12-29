@@ -5,6 +5,7 @@ coverage
 .turbo
 .expo
 storybook-static
+packages/db/src/generated/
 pnpm-lock.yaml
 .claude/
 docs/

@@ -1,11 +1,12 @@
 import type { Command } from 'commander';
-import { runSteps, type Invocation } from './run.ts';
+import { buildDbDependencies, runSteps, type Invocation } from './run.ts';
 
 export interface TestOptions {
   quiet?: boolean;
 }
 
-const DB_RUNNER = 'packages/db/scripts/test.sh';
+const WITH_TEST_DB = 'packages/db/scripts/with-test-db.sh';
+const PGTAP_RUNNER = 'packages/db/scripts/test-pgtap.sh';
 
 /**
  * Map a `bw test` call onto the command that actually runs the tests.
@@ -21,9 +22,24 @@ export function buildTestInvocation(
   }
   if (pkg === 'db') {
     const args = options.quiet ? [] : ['--verbose'];
-    return { command: DB_RUNNER, args: [...args, ...toPgProveArgs(rest)] };
+    return {
+      command: WITH_TEST_DB,
+      args: ['pgtap', PGTAP_RUNNER, ...args, ...toPgProveArgs(rest)],
+    };
   }
   return { command: 'pnpm', args: ['--filter', `@bandwich/${pkg}`, 'test', ...rest] };
+}
+
+/**
+ * Map `bw test queries` onto: build the packages the tests import from dist,
+ * then run the *.db.test.ts files with Jest against a throwaway database.
+ * Arguments go to Jest unchanged.
+ */
+export function buildQueryTestInvocations(rest: string[]): Invocation[] {
+  return [
+    buildDbDependencies(),
+    { command: 'pnpm', args: ['--filter', '@bandwich/db', 'test:queries', ...rest] },
+  ];
 }
 
 /**
@@ -86,9 +102,12 @@ function toPgProveArg(arg: string): string {
 export function registerTest(program: Command, repoRoot: string): void {
   program
     .command('test')
-    .description('run tests: all packages, one package, or db test files')
-    .argument('[package]', 'workspace package short name, e.g. db, api, ui')
-    .argument('[args...]', 'for db: test file names (roles, roles.sql) or pg_prove flags')
+    .description('run tests: all packages, one package, pgTAP (db), or query wrappers (queries)')
+    .argument('[package]', 'workspace package short name (e.g. api, ui), db, or queries')
+    .argument(
+      '[args...]',
+      'for db: test file names (roles, roles.sql) or pg_prove flags; otherwise Jest arguments',
+    )
     .option('-q, --quiet', 'for db: do not pass --verbose to pg_prove')
     // Unknown options (pg_prove flags) stay in [args...]; -q is still parsed
     // wherever it appears.
@@ -102,9 +121,15 @@ Examples:
   ./bw test db              every pgTAP file, verbose, in a throwaway container
   ./bw test db roles        just tests/roles.sql
   ./bw test db roles --match readonly   one test (regex on function names)
-  ./bw test db roles --timer   extra flags go to pg_prove`,
+  ./bw test db roles --timer   extra flags go to pg_prove
+  ./bw test queries         packages/db query wrappers (*.db.test.ts), in a throwaway container
+  ./bw test queries queries/users --watch   one file, rerun on change`,
     )
     .action((pkg: string | undefined, args: string[], options: TestOptions) => {
-      runSteps([buildTestInvocation(pkg, args, options)], repoRoot);
+      const steps =
+        pkg === 'queries'
+          ? buildQueryTestInvocations(args)
+          : [buildTestInvocation(pkg, args, options)];
+      runSteps(steps, repoRoot);
     });
 }

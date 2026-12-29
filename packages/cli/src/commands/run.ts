@@ -37,6 +37,15 @@ export const compose = (...args: string[]): Invocation => ({
 /** Start the dev PostgreSQL (no-op if already running) and wait until healthy. */
 export const startPostgres = (): Invocation => compose('up', '-d', '--wait', 'postgres');
 
+/**
+ * Build the workspace packages that packages/db imports from dist
+ * (@bandwich/fixtures, @bandwich/types). A Turbo cache hit when nothing changed.
+ */
+export const buildDbDependencies = (): Invocation => ({
+  command: 'pnpm',
+  args: ['turbo', 'run', 'build', '--filter=@bandwich/db^...', '--output-logs=errors-only'],
+});
+
 /** Run a dbmate subcommand in the Compose tools profile against the dev database. */
 export const dbmate = (...args: string[]): Invocation => compose('run', '--rm', 'dbmate', ...args);
 
@@ -48,4 +57,14 @@ export const dbmate = (...args: string[]): Invocation => compose('run', '--rm', 
 export const generateTypes = (): Invocation => ({
   command: 'pnpm',
   args: ['--filter', '@bandwich/types', 'generate'],
+});
+
+/**
+ * Regenerate the typed query functions in packages/db from its .sql files
+ * with PgTyped, which checks each one against the dev database. Fails if a
+ * query no longer matches the schema.
+ */
+export const generateQueries = (...args: string[]): Invocation => ({
+  command: 'pnpm',
+  args: ['--filter', '@bandwich/db', 'generate', ...args],
 });

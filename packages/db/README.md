@@ -41,12 +41,18 @@ unless explicitly delegated for a specific task.
   as `application`, into `packages/types` (TypeScript plus Zod via
   kanel-zod). The output is committed and checked for drift like
   `schema.sql`. See `docs/TODO.md` step 3.
+- Queries are `.sql` files in `src/queries`; PgTyped generates typed functions
+  from them (2026-12-29). The package exports only hand-written wrappers. See
+  Queries below.
+- Query wrappers are tested with Jest against a throwaway PostgreSQL, rolled
+  back after each test (2026-12-29); see Query tests below. pgTAP covers
+  constraints, triggers, grants and RLS policies.
 - Squawk's rules are our rules (2026-12-19). Every migration Squawk
   flags sets its own timeouts; see the conventions below.
 
 ## Open decisions (see docs/decisions/0001-hosting-platform.md and docs/TODO.md)
 
-- Data access layer details on top of raw SQL
+- Whether RLS-dependent queries need a narrower type than `Queryable`
 - Connection pooling strategy for the Cloud SQL micro tier
 - Role bootstrap on Cloud SQL and forward-only evolution of roles
 - Connection-level tests (logins, `NOLOGIN` refusals) need a harness outside
@@ -99,13 +105,14 @@ to the file so the transaction-only rules apply.
 
 ## Local Postgres
 
-    ./bw db migrate   # start postgres if needed, apply pending migrations, write schema.sql
+    ./bw db migrate   # start postgres if needed, apply pending migrations, write schema.sql,
+                      # regenerate types and queries
     ./bw db status    # applied and pending migrations
     ./bw db psql      # psql as `application`; --user <role>, psql args after --
     ./bw db seed      # insert generated data (same data every run; see Seeding)
     ./bw db reset     # wipe the data volume (roles bootstrap reruns), migrate from scratch, seed;
                       # --no-seed to leave it empty
-    ./bw dev api      # the above migrate, then the API and client watchers
+    ./bw dev api      # the above migrate, then the API, client and db watchers
     ./bw gen db migration <snake_case_name>   # new empty migration file
 
 Or by hand, from the repo root (`.env` is optional):
@@ -129,6 +136,36 @@ and then enforces the real mode.
 Check the result as the superuser with `\du`, `\drg`, `\l`, `\dn+ public`:
 
     ./bw db psql --user bandwich
+
+## Queries (PgTyped)
+
+    ./bw gen queries           # regenerate src/generated from src/queries/*.sql
+    ./bw gen queries --watch   # keep running and regenerate on change
+
+To add a query:
+
+1. Write it in `src/queries/<name>.sql` under a `/* @name QueryName */`
+   comment, ending in a semicolon. `:param!` is required; `:param` also
+   accepts null and undefined.
+2. Run `./bw gen queries`, which writes `src/generated/<name>.queries.ts`.
+   Commit it.
+3. Write a wrapper beside it in `src/queries/<name>.ts` that takes a `Queryable` first and returns
+   `@bandwich/types` types, and export it from `src/index.ts`.
+4. Test the wrapper in `src/queries/<name>.db.test.ts`; see Query tests below.
+
+Keep `.sql` file names unique even across subfolders: the generated files all
+go into one folder.
+
+PgTyped connects as `application` and only parses and describes each query, so
+a query that generates may still be refused when it runs: privileges and RLS
+are not checked. It returns ids as `string`, so the wrapper adds the brand.
+Build returned objects field by field; casting a whole row (`row as Pick<Users,
+...>`) hides a column the query does not select.
+
+`db migrate`, `db reset` and `dev api` regenerate too. If a migration breaks a
+query, they fail after the migration was applied: fix the query and run
+`./bw gen queries`. PgTyped does not delete the output of a removed or renamed
+`.sql` file; delete it by hand.
 
 ## Seeding (TypeScript)
 
@@ -180,6 +217,44 @@ Fixture emails are `first.last.N@example.com` with a per-process counter
 produces the same emails again; what a rerun should do is the insert
 path's decision.
 
+## Query tests (Jest)
+
+    ./bw test queries                          # every src/**/*.db.test.ts
+    ./bw test queries queries/users --watch    # Jest arguments pass through
+
+Jest matches a file argument against the whole path, ignoring case, so a bare
+`users` also matches the `/Users/` in a macOS home directory.
+
+These test the query wrappers against a real, migrated PostgreSQL. Plain
+`pnpm test` skips `*.db.test.ts`, so it stays runnable without Docker.
+
+    const runTest = setupDB((client) => insertUsers(client, [newUserFactory.build()]));
+
+    it('...', () =>
+      runTest(async (client, [user]) => {
+        // call the wrapper with `client`
+      }));
+
+`setupDB` (`src/testing/setup-db.ts`) takes a function that inserts rows and
+returns a `runTest`. Each `runTest` opens a connection and, in one
+transaction, runs the seed as `owner`, runs the test as `application`, and
+rolls back, so tests share no rows. The connection logs in as the superuser,
+the only login that can switch to both roles; the comment on `setupDB` lists
+what that and the rollback leave untested.
+
+In watch mode one database serves the whole session. Restart the watcher
+after changing a migration.
+
+## Throwaway databases
+
+`scripts/with-test-db.sh <suite> <command>` provides the database for both
+suites: it starts `docker-compose.test.yml` under a Compose project unique to
+the run (`bandwich-test-<suite>-<pid>`), applies the migrations, runs the command, and tears the
+project down. Runs never share a database, so any of them can overlap, such as
+a one-off run while a watcher is open. A run killed outright (`kill -9`) leaves
+its container behind: find it with `docker compose ls` and remove it with
+`docker compose -p <project> down`.
+
 ## Database tests (pgTAP)
 
     ./bw test db                        # every tests/*.sql, verbose
@@ -188,19 +263,20 @@ path's decision.
     PGTAP_USER=migrator ./bw test db    # connect as a different login
 
 Tests run against a throwaway PostgreSQL, never the dev container.
-`scripts/test.sh` starts `docker-compose.test.yml` under its own Compose
-project (`bandwich-test`) on an empty tmpfs data directory, so `initdb` and
+`scripts/with-test-db.sh` starts `docker-compose.test.yml` under its own
+Compose project on an empty tmpfs data directory, so `initdb` and
 the role bootstrap run from scratch on every run and a broken `init.sql`
 fails the suite (the container logs are printed). It then applies
 `migrations/` with dbmate, connecting as `migrator` switched to `owner`
 exactly as production will, so a failing migration fails the suite and every
-migrated object is owned by `owner`. Next it dumps the migrated schema to a
+migrated object is owned by `owner`. Next `scripts/test-pgtap.sh` dumps the migrated schema to a
 temporary directory and diffs it against the committed `schema.sql`; a
 difference fails the suite with the diff. It then runs Kanel on the host,
 through the test container's ephemeral loopback port and as `application`,
 into a temporary directory, and diffs the result against the committed
 `packages/types/src/generated`; a difference fails the suite the same way
-(this step needs `pnpm install`). Both checks run before pgTAP is
+(this step needs `pnpm install`). The PgTyped output in `src/generated` is
+checked the same way. All these checks run before pgTAP is
 installed so pgTAP's objects never appear in the dump or the types. The migrations are
 mounted read-only and the automatic dump is disabled, so a test run never
 rewrites `schema.sql`. Finally it creates the `pgtap` extension, loads
@@ -220,7 +296,7 @@ repository the image already uses. It runs with `lc_messages=C` so error
 messages asserted with `throws_ok` are the untranslated English in the
 server source. The dev container in `docker-compose.yml` stays stock and
 has none of this. After changing the Dockerfile run
-`docker compose -p bandwich-test -f docker-compose.test.yml build`.
+`docker compose -f docker-compose.test.yml build`.
 
 `tests/` is mounted read-only at `/tests`, so paths given to the script are
 container paths. The default connection is the Compose superuser; `PGTAP_USER`

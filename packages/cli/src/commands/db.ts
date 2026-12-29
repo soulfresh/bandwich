@@ -1,20 +1,29 @@
 import { createInterface } from 'node:readline/promises';
 import type { Command } from 'commander';
-import { compose, dbmate, generateTypes, runSteps, startPostgres, type Invocation } from './run.ts';
+import {
+  buildDbDependencies,
+  compose,
+  dbmate,
+  generateQueries,
+  generateTypes,
+  runSteps,
+  startPostgres,
+  type Invocation,
+} from './run.ts';
 
 /**
  * Map `bw db <action>` onto the Compose and dbmate calls that do it. Pure,
  * so the mapping is unit-tested without Docker.
  *
  * - migrate: apply pending migrations, refresh packages/db/schema.sql, then
- *   regenerate packages/types. `migrate` rather than `up` because the
- *   database already exists.
+ *   regenerate packages/types and the query functions in packages/db.
+ *   `migrate` rather than `up` because the database already exists.
  * - status: applied and pending migrations.
  */
 export function buildDbInvocations(action: 'migrate' | 'status'): Invocation[] {
   switch (action) {
     case 'migrate':
-      return [startPostgres(), dbmate('migrate'), generateTypes()];
+      return [startPostgres(), dbmate('migrate'), generateTypes(), generateQueries()];
     case 'status':
       return [startPostgres(), dbmate('status')];
   }
@@ -43,19 +52,16 @@ export function buildSeedInvocations(options: SeedOptions): Invocation[] {
   if (options.userCount !== undefined) args.push('--user-count', options.userCount);
   return [
     startPostgres(),
-    {
-      command: 'pnpm',
-      args: ['turbo', 'run', 'build', '--filter=@bandwich/db^...', '--output-logs=errors-only'],
-    },
+    buildDbDependencies(),
     { command: 'pnpm', args: ['--filter', '@bandwich/db', 'seed', '--', ...args] },
   ];
 }
 
 /**
  * Map `bw db reset` onto: wipe the dev data volume so the role bootstrap
- * reruns, start PostgreSQL, apply every migration, regenerate types, then
- * seed with the default seed unless seeding is off. The local answer to
- * "undo" in a forward-only scheme.
+ * reruns, start PostgreSQL, apply every migration, regenerate types and
+ * queries, then seed with the default seed unless seeding is off. The local
+ * answer to "undo" in a forward-only scheme.
  */
 export function buildResetInvocations(options: { seed: boolean }): Invocation[] {
   const reset = [
@@ -63,6 +69,7 @@ export function buildResetInvocations(options: { seed: boolean }): Invocation[] 
     startPostgres(),
     dbmate('migrate'),
     generateTypes(),
+    generateQueries(),
   ];
   // The seed steps start with startPostgres(), which the reset already did.
   return options.seed ? [...reset, ...buildSeedInvocations({}).slice(1)] : reset;
@@ -116,7 +123,9 @@ export function registerDb(program: Command, repoRoot: string): void {
     );
 
   db.command('migrate')
-    .description('start postgres if needed, apply pending migrations, refresh schema.sql and types')
+    .description(
+      'start postgres if needed, apply pending migrations, refresh schema.sql, types and queries',
+    )
     .action(() => runSteps(buildDbInvocations('migrate'), repoRoot));
 
   db.command('seed')
@@ -142,7 +151,7 @@ export function registerDb(program: Command, repoRoot: string): void {
 
   db.command('reset')
     .description(
-      'wipe the dev database volume, rerun the role bootstrap, apply every migration, regenerate types, seed',
+      'wipe the dev database volume, rerun the role bootstrap, apply every migration, regenerate types and queries, seed',
     )
     .option('-y, --yes', 'do not ask for confirmation')
     .option('--no-seed', 'skip seeding after the migrations')

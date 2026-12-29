@@ -4,16 +4,32 @@
   "private": true,
   "type": "module",
   "description": "Database layer. Human-owned; see README.md and CLAUDE.md.",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
   "scripts": {
+    "generate": "pgtyped -c pgtyped.config.cjs",
+    "build": "tsc -p tsconfig.build.json",
+    "dev": "tsc -p tsconfig.build.json --watch --preserveWatchOutput",
     "lint": "squawk \"migrations/*.sql\" && eslint .",
     "lint:fix": "squawk \"migrations/*.sql\" && eslint . --fix",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "jest",
-    "test:db": "scripts/test.sh",
+    "test:db": "scripts/with-test-db.sh pgtap scripts/test-pgtap.sh",
+    "test:queries": "scripts/with-test-db.sh queries jest --config jest.db.config.cjs",
     "seed": "node seed/index.ts"
   },
   "dependencies": {
     "@bandwich/types": "workspace:*",
+    "@pgtyped/runtime": "2.6.0",
     "pg": "^8.23.1"
   },
   "devDependencies": {
@@ -21,6 +37,7 @@
     "@bandwich/config-jest": "workspace:*",
     "@bandwich/config-typescript": "workspace:*",
     "@bandwich/fixtures": "workspace:*",
+    "@pgtyped/cli": "2.6.0",
     "@types/jest": "catalog:",
     "@types/node": "^26.1.1",
     "@types/pg": "^8.23.1",

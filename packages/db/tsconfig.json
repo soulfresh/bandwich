@@ -1,16 +1,17 @@
 {
   "extends": "@bandwich/config-typescript/node.json",
   "compilerOptions": {
-    "rootDir": "seed",
+    "rootDir": ".",
     "noEmit": true,
     "declaration": false,
     "declarationMap": false,
     "sourceMap": false,
-    // Run directly by Node 26 (type stripping), never compiled: imports keep
-    // their .ts extension and only erasable TypeScript syntax is allowed.
+    // seed/ is run directly by Node 26 (type stripping), never compiled: its
+    // imports keep their .ts extension and only erasable TypeScript syntax is
+    // allowed. src/ is compiled by tsconfig.build.json and imports with .js.
     "allowImportingTsExtensions": true,
     "erasableSyntaxOnly": true,
     "types": ["node", "jest"]
   },
-  "include": ["seed"]
+  "include": ["seed", "src"]
 }

@@ -1,4 +1,4 @@
--- Loaded by scripts/test.sh before any test file, never run as a test
+-- Loaded by scripts/test-pgtap.sh before any test file, never run as a test
 -- (files starting with "_" are skipped). Anything every test should share
 -- goes here.
 

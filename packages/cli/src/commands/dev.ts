@@ -1,10 +1,18 @@
 import type { Command } from 'commander';
-import { dbmate, generateTypes, runSteps, startPostgres, type Invocation } from './run.ts';
+import {
+  dbmate,
+  generateQueries,
+  generateTypes,
+  runSteps,
+  startPostgres,
+  type Invocation,
+} from './run.ts';
 
 /**
  * `bw dev api`: everything the API needs, in order. The database must be up
  * and current before the server starts, so a pulled branch with a new
- * migration just works. Types are regenerated with schema.sql. Migration output is shown before the server logs.
+ * migration just works. Types and queries are regenerated with schema.sql.
+ * Migration output is shown before the server logs.
  */
 export function buildDevInvocations(target: 'api'): Invocation[] {
   switch (target) {
@@ -13,6 +21,7 @@ export function buildDevInvocations(target: 'api'): Invocation[] {
         startPostgres(),
         dbmate('migrate'),
         generateTypes(),
+        generateQueries(),
         { command: 'pnpm', args: ['dev:api'] },
       ];
   }
@@ -24,7 +33,7 @@ export function registerDev(program: Command, repoRoot: string): void {
   dev
     .command('api')
     .description(
-      'start postgres, apply migrations, regenerate types, then run the API and client watchers',
+      'start postgres, apply migrations, regenerate types and queries, then run the API, client and db watchers',
     )
     .action(() => runSteps(buildDevInvocations('api'), repoRoot));
 }

@@ -1,7 +1,7 @@
-# Throwaway PostgreSQL for the database test suite. Standalone: not an
+# Throwaway PostgreSQL for the database test suites. Standalone: not an
 # overlay of docker-compose.yml, so the dev container and its data are never
-# touched. scripts/test.sh brings it up under its own project name, runs
-# pg_prove inside it, and tears it down.
+# touched. scripts/with-test-db.sh brings it up under a project name per
+# run, migrates it, runs the suite's command, and tears it down.
 #
 # Every run starts from an empty data directory, so the role bootstrap in
 # packages/db/docker-entrypoint-initdb.d is exercised on every run.
@@ -19,16 +19,17 @@ services:
       MIGRATOR_PASSWORD: ${MIGRATOR_PASSWORD:-migrator}
       APPLICATION_PASSWORD: ${APPLICATION_PASSWORD:-application}
     # pg_prove runs inside the container. The port is published only so the
-    # Kanel drift check in scripts/test.sh can reach the database from the
+    # drift checks and the Jest query tests can reach the database from the
     # host: loopback only, on an ephemeral host port so it never collides
-    # with the dev container's 5432. scripts/test.sh asks Compose for it.
+    # with the dev container's 5432. scripts/with-test-db.sh asks
+    # Compose for it.
     ports:
       - '127.0.0.1::5432'
     tmpfs:
       - /var/lib/postgresql
     volumes:
       # The same bootstrap production will get, read-only. The pgtap
-      # extension is created by scripts/test.sh, not by an init file: a file
+      # extension is created by scripts/test-pgtap.sh, not by an init file: a file
       # cannot be bind-mounted inside this read-only directory mount.
       - ./packages/db/docker-entrypoint-initdb.d:/docker-entrypoint-initdb.d:ro
       - ./packages/db/tests:/tests:ro
@@ -48,7 +49,7 @@ services:
     working_dir: /
     volumes:
       - ./packages/db/migrations:/db/migrations:ro
-      # Where the drift check writes its fresh dump; scripts/test.sh points
+      # Where the drift check writes its fresh dump; with-test-db.sh points
       # this at a temporary directory. Never packages/db itself.
       - ${SCHEMA_DUMP_DIR:-/tmp/bandwich-test-schema}:/out
     environment:
