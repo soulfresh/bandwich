@@ -37,7 +37,8 @@ const route = createRoute({
 
 export function registerLogin(app: UserApp) {
   app.openapi(route, async (c) => {
-    // This will throw a 500 if the requireUser middleware hasn't run yet, which is what we want.
+    // This will throw a 500 if the requireUser middleware hasn't run yet, which
+    // is what we want.
     const userId = c.var.user.id;
 
     return c.json({ userId: userId }, 200);

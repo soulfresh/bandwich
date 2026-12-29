@@ -212,11 +212,13 @@ Carried forward: recovery mechanics, the `transaction:false` rule, squawk.
   - [x] `application` cannot create a table. `migrator` cannot either without
     switching (red-checked with `INHERIT TRUE`). `readonly` and `write`
     cannot. `owner` can.
-  - [ ] `application` cannot `SET ROLE owner`.
+  - [x] `application` cannot `SET ROLE owner` (2026-12-29). Needs
+    `SET SESSION AUTHORIZATION`: the session user decides who may switch.
   - [x] `migrator` can `SET ROLE owner` and `SET ROLE readonly`.
-  - [ ] A table created after `SET ROLE owner` is owned by `owner`; one created
-    after `RESET ROLE` as `migrator` is not (the mistake the connection option
-    prevents).
+  - [x] A table `migrator` creates after `SET ROLE owner` is owned by `owner`;
+    after `RESET ROLE` it cannot create one at all, so a session that was
+    never switched fails instead of leaving a table with the wrong owner
+    (2026-12-29).
 
   Default privileges
   - [x] A table created after the roles exist is readable and writable by
@@ -388,8 +390,8 @@ Carried forward: recovery mechanics, the `transaction:false` rule, squawk.
 
 ### Decide (human)
 
-- [ ] The shape of the data-access interface in `packages/db` that handlers
-  call. Decided (2026-12-29): SQL lives in `.sql` files, PgTyped generates
+- [x] The shape of the data-access interface in `packages/db` that handlers
+  call (2026-12-29). SQL lives in `.sql` files, PgTyped generates
   typed functions from them, and only hand-written wrappers are exported,
   taking the connection first (`getUserIdForAuthId(client, authId)`). PgTyped
   is active again (2.6.0, December 2026). The wrappers are tested with Jest
@@ -426,8 +428,9 @@ Carried forward: recovery mechanics, the `transaction:false` rule, squawk.
 - Human: the interface and its first query.
 - [x] /auth/login response schema and tests
 - [x] auth middleware with hardcoded `authId` and `email`
-- [ ] query function (function that creates our transaction and passes it to a
-  callback) and tests
+- [x] query function (function that creates our transaction and passes it to a
+  callback) and tests (`withTransaction`, and `c.var.transaction` from the
+  `privateTransaction` middleware)
 - [ ] handler calls query function to create transaction
 - [x] move SQL functions into the db package (2026-12-29: a TS lib over PgTyped,
   not stored procedures; `set_config` stays in `privateTransaction`)
