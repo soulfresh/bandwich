@@ -405,12 +405,25 @@ Carried forward: recovery mechanics, the `transaction:false` rule, squawk.
   `Pool`, so a query that needs `auth.user_id` could run outside the
   transaction that sets it and still compile. `PoolClient` alone does not
   prove a transaction is open or the user id is set.
-- [ ] Connection configuration, locally: pool settings (max, connection and
+- [x] Connection configuration, locally: pool settings (max, connection and
   idle timeouts) read from environment variables with small local defaults,
   and how the API gets its credentials from the dev container. Production
   values are measured in step 7.
-- [ ] Error handling at the boundary: what a database error becomes in the API's
-  error envelope.
+- [x] Error handling at the boundary: what a database error becomes in the API's
+  error envelope (2026-12-29). Not built yet; see Build.
+  - Errors a caller can act on, such as a duplicate email, are handled by the
+    route handler that expects them. It rethrows anything else.
+  - Everything else is handled in `onError`: database unavailable is a 503,
+    a deadlock or serialization failure that survives its retry is a 503, and
+    the rest (bad SQL, permission denied, an unexpected constraint) stay a 500.
+  - `withTransaction` retries a deadlock (`40P01`) or serialization failure
+    (`40001`) exactly once, after a short random delay (20-100 ms). No need to
+    wait out `deadlock_timeout`: it is how long PostgreSQL waits before
+    checking for a deadlock, and by the time the error arrives the transaction
+    is cancelled and its locks are released. `40001` should not occur under
+    Read Committed; revisit the single retry if the isolation level changes.
+  - A connection lost during `COMMIT` is never retried automatically: the write
+    may have been saved. See "Make creating a band safe to retry" below.
 - [ ] Mark the users-list endpoint as a scaffold to be removed or restricted
   when membership and auth land. It leaks every user by design.
 - [ ] In addition to auth, how do we do email verification before signup
@@ -432,6 +445,31 @@ Carried forward: recovery mechanics, the `transaction:false` rule, squawk.
   callback) and tests (`withTransaction`, and `c.var.transaction` from the
   `privateTransaction` middleware)
 - [ ] handler calls query function to create transaction
+- [ ] Sort database errors in `onError`. Proposed: a function in `packages/db`
+  returns a category and `apps/api` maps it to a status.
+  - Unavailable: `SQLSTATE` starting `08`, `53` or `57P`, Node codes such as
+    `ECONNREFUSED`, and pool timeouts. Pool timeouts have no code, only a
+    message, so test that against a real pool. Where a lock timeout (`55P03`)
+    belongs is open; proposed 503.
+  - `withTransaction` rejects with an `AggregateError` when ROLLBACK also
+    fails; the original error is first.
+  - `ApiHttpError` does not allow 503 yet.
+  - `onError` logs the whole error, and a constraint error's `detail` contains
+    the value (an email address). Decide what is safe to log.
+- [ ] Retry once in `withTransaction`. Build with the first write that touches
+  several rows.
+  - Release the connection before the delay, and log every retry: regular
+    deadlocks usually mean two code paths lock the same rows in different
+    orders.
+  - Document on `withTransaction` that the callback may run twice: no effects
+    outside the database, read what it depends on inside the callback, and let
+    database errors through.
+  - Test the retry logic with a fake, and the behaviour with two real
+    connections. Work out how to make them deadlock every time.
+- [ ] Duplicate email in the signup handler. Catch it outside
+  `c.var.transaction(...)`, since the failed insert has already aborted the
+  transaction. Check the error's `constraint`: `email` and `auth_id` are both
+  unique and both give `23505`. Never send `detail` to the client.
 - [x] move SQL functions into the db package (2026-12-29: a TS lib over PgTyped,
   not stored procedures; `set_config` stays in `privateTransaction`)
   - Can we use stored proceedures so we can keep the select functionality
