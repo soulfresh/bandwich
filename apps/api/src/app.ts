@@ -7,6 +7,7 @@ import { createPrivateApp } from './private-app.js';
 import type { Pool } from 'pg';
 import { createUserApp } from './user-app.js';
 import { registerLogin } from './routes/v1/auth/index.js';
+import { logger } from 'hono/logger';
 
 export function createApp(connection: Pool): OpenAPIHono {
   const app = new OpenAPIHono({
@@ -22,7 +23,9 @@ export function createApp(connection: Pool): OpenAPIHono {
     },
   });
 
-  const origins = (process.env['CORS_ORIGINS'] ?? '')
+  app.use(logger());
+
+  const origins = (process.env.CORS_ORIGINS ?? '')
     .split(',')
     .map((s) => s.trim())
     .filter(Boolean);
