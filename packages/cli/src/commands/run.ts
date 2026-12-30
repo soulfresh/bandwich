@@ -1,4 +1,7 @@
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
+import { once } from 'node:events';
+import { createInterface } from 'node:readline';
+import { setTimeout as sleep } from 'node:timers/promises';
 
 export interface Invocation {
   command: string;
@@ -27,6 +30,95 @@ export function runSteps(steps: Invocation[], repoRoot: string, options: RunOpti
     }
   }
   process.exitCode = exitCode;
+}
+
+export interface BackgroundRun {
+  /** Steps to finish first; if one fails, nothing else starts. */
+  setup: Invocation[];
+  /**
+   * Runs for as long as the foreground does. Its output is shown as is, so it
+   * should label its own lines; `name` is for messages about the command.
+   */
+  background: Invocation & { name: string };
+  /** Owns the terminal, so it can be interactive. Quitting it ends the run. */
+  foreground: Invocation;
+}
+
+export interface BackgroundRunOptions {
+  write?: (text: string) => void;
+  /** How long the background command gets to stop before it is killed. */
+  stopTimeoutMs?: number;
+  /** Ask the background command for colour, which most tools drop when piped. */
+  color?: boolean;
+}
+
+/**
+ * Run two long-lived commands in one terminal. Resolves to the foreground
+ * command's exit code once both have stopped.
+ */
+export async function runWithBackground(
+  { setup, background, foreground }: BackgroundRun,
+  repoRoot: string,
+  {
+    write = (text) => process.stdout.write(text),
+    // The API gives itself 8 seconds to finish open requests.
+    stopTimeoutMs = 10_000,
+    color = process.stdout.isTTY && !process.env.NO_COLOR,
+  }: BackgroundRunOptions = {},
+): Promise<number> {
+  runSteps(setup, repoRoot);
+  if (process.exitCode) return Number(process.exitCode);
+
+  const label = `[${background.name}]`;
+  // `detached` puts it in a process group of its own. Ctrl-C then reaches only
+  // the foreground, and stopping the group also stops what it started.
+  const back = spawn(background.command, background.args, {
+    cwd: repoRoot,
+    stdio: ['ignore', 'pipe', 'pipe'],
+    env: color ? { ...process.env, FORCE_COLOR: '1' } : process.env,
+    detached: true,
+  });
+  for (const stream of [back.stdout, back.stderr]) {
+    createInterface({ input: stream }).on('line', (line) => write(`${line}\n`));
+  }
+  let stopping = false;
+  back.on('error', (e) => write(`${label} could not start: ${e.message}\n`));
+  back.on('close', (code, signal) => {
+    if (!stopping) write(`${label} stopped (${signal ?? `exit code ${code}`})\n`);
+  });
+
+  const front = spawn(foreground.command, foreground.args, { cwd: repoRoot, stdio: 'inherit' });
+  // The terminal already sends Ctrl-C to the foreground command. Outlive it
+  // here, so there is something left to stop the background one.
+  const ignore = () => {};
+  const forward = (signal: NodeJS.Signals) => front.kill(signal);
+  process.on('SIGINT', ignore).on('SIGTERM', forward).on('SIGHUP', forward);
+  try {
+    const [code] = (await once(front, 'exit')) as [number | null];
+    return code ?? 1;
+  } finally {
+    stopping = true;
+    if (back.pid !== undefined) await stopGroup(back.pid, stopTimeoutMs);
+    process.off('SIGINT', ignore).off('SIGTERM', forward).off('SIGHUP', forward);
+  }
+}
+
+/** Ask a process group to stop, wait until all of it has, and kill it after the timeout. */
+async function stopGroup(pid: number, timeoutMs: number): Promise<void> {
+  /** Signal the group (0 only checks); false once nothing is left in it. */
+  const signalGroup = (signal: NodeJS.Signals | 0): boolean => {
+    try {
+      return process.kill(-pid, signal);
+    } catch {
+      return false;
+    }
+  };
+  const deadline = Date.now() + timeoutMs;
+  signalGroup('SIGTERM');
+  while (signalGroup(0)) {
+    if (Date.now() > deadline) signalGroup('SIGKILL');
+    await sleep(50);
+  }
 }
 
 export const compose = (...args: string[]): Invocation => ({

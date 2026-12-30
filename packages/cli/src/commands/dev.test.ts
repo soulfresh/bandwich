@@ -1,6 +1,6 @@
 import { spawnSync } from 'node:child_process';
 import { createProgram } from '../program.ts';
-import { buildDevInvocations } from './dev.ts';
+import { buildDevAll, buildDevInvocations } from './dev.ts';
 
 jest.mock('node:child_process', () => ({ spawnSync: jest.fn(() => ({ status: 0 })) }));
 
@@ -19,6 +19,32 @@ describe('buildDevInvocations', () => {
 
   test('mobile runs the dev:mobile script', () => {
     expect(buildDevInvocations('mobile')).toEqual([{ command: 'pnpm', args: ['dev:mobile'] }]);
+  });
+});
+
+describe('buildDevAll', () => {
+  const all = buildDevAll(['--web']);
+
+  test('does the same setup as `bw dev api`, then builds what the API and the app import', () => {
+    expect(all.setup).toEqual([
+      ...buildDevInvocations('api').slice(0, -1),
+      {
+        command: 'pnpm',
+        args: [
+          'turbo',
+          'run',
+          'build',
+          '--filter=@bandwich/api^...',
+          '--filter=@bandwich/mobile^...',
+          '--output-logs=errors-only',
+        ],
+      },
+    ]);
+  });
+
+  test('runs the API in the background and Expo, with its arguments, in the foreground', () => {
+    expect(all.background).toEqual({ name: 'api', command: 'pnpm', args: ['dev:api'] });
+    expect(all.foreground).toEqual({ command: 'pnpm', args: ['dev:mobile', '--web'] });
   });
 });
 

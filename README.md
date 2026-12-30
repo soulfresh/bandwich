@@ -20,6 +20,7 @@ Band management app. Monorepo managed with pnpm and Turborepo.
 
 ## Commands
 
+    ./bw dev all      # the two commands below in one terminal; Ctrl-C stops both
     ./bw dev api      # PostgreSQL, Auth emulator, migrations, then the API
     ./bw dev mobile   # Expo dev server (interactive); extra arguments go to `expo start`, e.g. --web
     pnpm dev:api      # api-client watcher + API server, one terminal, Ctrl-C stops both

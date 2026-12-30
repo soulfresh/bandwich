@@ -4,9 +4,11 @@ import {
   generateQueries,
   generateTypes,
   runSteps,
+  runWithBackground,
   startAuthEmulator,
   startPostgres,
   syncAuthEmulator,
+  type BackgroundRun,
   type Invocation,
 } from './run.ts';
 
@@ -37,6 +39,35 @@ export function buildDevInvocations(target: 'api' | 'mobile', args: string[] = [
   }
 }
 
+/**
+ * `bw dev all`: the API and the Expo dev server in one terminal. Expo runs in
+ * the foreground because it turns off its keyboard shortcuts without a
+ * terminal. The shared packages are built up front so that the two
+ * scripts do not build them at the same time.
+ */
+export function buildDevAll(expoArgs: string[]): BackgroundRun {
+  const api = buildDevInvocations('api');
+  const [app] = buildDevInvocations('mobile', expoArgs) as [Invocation];
+  return {
+    setup: [
+      ...api.slice(0, -1),
+      {
+        command: 'pnpm',
+        args: [
+          'turbo',
+          'run',
+          'build',
+          '--filter=@bandwich/api^...',
+          '--filter=@bandwich/mobile^...',
+          '--output-logs=errors-only',
+        ],
+      },
+    ],
+    background: { name: 'api', ...api.at(-1)! },
+    foreground: app,
+  };
+}
+
 export function registerDev(program: Command, repoRoot: string): void {
   const dev = program.command('dev').description('start a dev server with its dependencies');
 
@@ -61,7 +92,29 @@ Examples:
   ./bw dev mobile --web          open the web app
   ./bw dev mobile --ios --clear  open the iOS simulator with a cleared Metro cache
 
-Sign-in needs the API and Auth emulator: run ./bw dev api in another terminal.`,
+Sign-in needs the API and Auth emulator: use ./bw dev all instead, or run
+./bw dev api in another terminal.`,
     )
-    .action((args: string[]) => runSteps(buildDevInvocations('mobile', args), repoRoot));
+    .action((args: string[]) => {
+      runSteps(buildDevInvocations('mobile', args), repoRoot);
+    });
+
+  dev
+    .command('all')
+    .description('run the API (see dev api) and the Expo dev server together in one terminal')
+    .argument('[args...]', 'passed to `expo start`')
+    .allowUnknownOption()
+    .addHelpText(
+      'after',
+      `
+Examples:
+  ./bw dev all          everything; press w, i or a to open the app
+  ./bw dev all --web    open the web app
+
+Lines from the API and its watchers start with [api], [client] or [db]. Quitting Expo (Ctrl-C) stops the API too.
+PostgreSQL and the Auth emulator keep running.`,
+    )
+    .action(async (args: string[]) => {
+      process.exitCode = await runWithBackground(buildDevAll(args), repoRoot);
+    });
 }

@@ -20,6 +20,7 @@ boundaries in `CLAUDE.md` take precedence over anything here.
   `./bw check` runs lint, lint:root, typecheck, and format:check; `./bw fix`
   runs lint:fix, lint:root:fix, and typecheck, then format. A package with a
   `lint` script also needs a matching `lint:fix`. Dev servers run directly:
+  `./bw dev all [expo args]` (API and app in one terminal),
   `./bw dev mobile [expo args]`, `./bw dev api`, `pnpm dev:storybook`.
 - `./bw` at the repo root is the project CLI for common tasks (`./bw --help`).
   Node 26 runs its TypeScript source in `packages/cli` directly, so there is no
