@@ -43,7 +43,7 @@
     "@types/node": "^26.1.1",
     "@types/pg": "^8.23.1",
     "eslint": "catalog:",
-    "firebase-admin": "^14.6.0",
+    "firebase-admin": "catalog:",
     "jest": "catalog:",
     "squawk-cli": "2.75.0",
     "typescript": "catalog:"

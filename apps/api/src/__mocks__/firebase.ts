@@ -1,5 +1,5 @@
 import { authTokenFactory } from '@bandwich/fixtures';
-import type { AuthToken } from '../firebase.js';
+import type { AuthToken } from '@bandwich/types';
 import { VALID_TOKEN } from '../testing/auth.js';
 
 /**

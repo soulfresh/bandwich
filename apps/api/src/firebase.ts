@@ -1,10 +1,6 @@
 import { getApps, initializeApp, type App } from 'firebase-admin/app';
-import { getAuth, type DecodedIdToken } from 'firebase-admin/auth';
-import type { OmitIndexSignature } from '@bandwich/types';
-
-export type AuthToken = OmitIndexSignature<DecodedIdToken> & {
-  name?: string;
-};
+import { getAuth } from 'firebase-admin/auth';
+import type { AuthToken } from '@bandwich/types';
 
 let app: App | undefined;
 
