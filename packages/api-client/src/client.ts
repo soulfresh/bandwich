@@ -17,7 +17,8 @@ export interface ApiClientOptions {
 
 export interface ApiClient {
   health(): Promise<HealthResponse>;
-  login(idToken: string): Promise<AuthSessionResponse>;
+  /** Exchange the token from `getToken` for the caller's user id. */
+  login(): Promise<AuthSessionResponse>;
 }
 
 export function createApiClient(options: ApiClientOptions): ApiClient {
@@ -61,10 +62,10 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
 
   return {
     health: () => request('/health', { method: 'GET' }, HealthResponseSchema),
-    login: (idToken) =>
+    login: () =>
       request(
         '/v1/auth/login',
-        { method: 'POST', body: JSON.stringify(AuthSessionRequestSchema.parse({ idToken })) },
+        { method: 'POST', body: JSON.stringify(AuthSessionRequestSchema.parse({})) },
         AuthSessionResponseSchema,
       ),
   };

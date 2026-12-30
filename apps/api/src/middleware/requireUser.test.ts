@@ -1,5 +1,6 @@
 import { getUserIdForAuthId } from '@bandwich/db';
 import type { UsersId } from '@bandwich/types';
+import { authTokenFactory } from '@bandwich/fixtures';
 import { Hono } from 'hono';
 import { onError } from '../errors.js';
 import { fakePool } from '../testing/fake-pool.js';
@@ -10,7 +11,10 @@ jest.mock('@bandwich/db');
 const findUserId = jest.mocked(getUserIdForAuthId);
 
 const USER_ID = 'user-1' as UsersId;
-const identity: AuthEnv['Variables']['identity'] = { authId: 'auth-1', email: 'a@example.com' };
+const identity: AuthEnv['Variables']['identity'] = authTokenFactory.build({
+  email: 'a@example.com',
+  uid: 'auth-1',
+});
 
 /**
  * An app with the middleware under test and one route that reports the user it
@@ -75,7 +79,7 @@ describe('createRequireUserMiddleware', () => {
 
     expect(await res.json()).toEqual({ user: { id: USER_ID } });
     // Looked up by auth_id alone: an email that differs must not lock anyone out.
-    expect(findUserId).toHaveBeenCalledWith(pool, identity.authId);
+    expect(findUserId).toHaveBeenCalledWith(pool, identity.uid);
   });
 
   it('should continue to the next middleware if the user is found.', async () => {

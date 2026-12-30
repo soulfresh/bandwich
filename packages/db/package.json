@@ -25,7 +25,8 @@
     "test": "jest",
     "test:db": "scripts/with-test-db.sh pgtap scripts/test-pgtap.sh",
     "test:queries": "scripts/with-test-db.sh queries jest --config jest.db.config.cjs",
-    "seed": "node seed/index.ts"
+    "seed": "node seed/index.ts",
+    "sync-auth": "node seed/sync-auth.ts"
   },
   "dependencies": {
     "@bandwich/types": "workspace:*",
@@ -42,6 +43,7 @@
     "@types/node": "^26.1.1",
     "@types/pg": "^8.23.1",
     "eslint": "catalog:",
+    "firebase-admin": "catalog:",
     "jest": "catalog:",
     "squawk-cli": "2.75.0",
     "typescript": "catalog:"

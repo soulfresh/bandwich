@@ -18,7 +18,9 @@ const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, '');
  * Faker is called either way, so overriding a name does not change the data
  * generated after it.
  */
-function personFields(params: { first_name?: string | null; last_name?: string | null }) {
+export function personFields(
+  params: { first_name?: string | null; last_name?: string | null } = {},
+) {
   const fakeFirst = faker.person.firstName();
   const fakeLast = faker.person.lastName();
   const firstName = params.first_name ?? fakeFirst;

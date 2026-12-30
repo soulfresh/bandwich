@@ -13,16 +13,27 @@ export const USER_SEED = {
   warnAboveCombinations: 32,
 };
 
+/** The sign-in methods the Auth emulator can link to a seeded user. */
+const PROVIDERS = ['google', 'apple'] as const;
+export type Provider = (typeof PROVIDERS)[number];
+
 /**
  * A user the seed always creates. Fields given are kept as written; the
  * factory fills in the rest (a band member with only names gets a generated
  * email and auth id).
  */
-export type SeedUser = Partial<UsersInitializer>;
+export type SeedUser = Partial<UsersInitializer> & {
+  /**
+   * How this user signs in to the Auth emulator; Google if unset. Never
+   * written to the database. Needs an explicit `auth_id`, which is how the
+   * emulator sync finds this entry again (see sync-auth.ts).
+   */
+  providers?: Provider[];
+};
 
 /** The part of a Fishery factory the seed uses. */
 export interface UserBuilder {
-  build(params?: SeedUser): UsersInitializer;
+  build(params?: Partial<UsersInitializer>): UsersInitializer;
 }
 
 /**
@@ -64,7 +75,7 @@ export function planUsers(input: {
   const generated = count - keptNamed.length - keptCombinations.length;
   return {
     users: [
-      ...keptNamed.map((u) => factory.build(u)),
+      ...keptNamed.map(({ providers: _providers, ...u }) => factory.build(u)),
       ...keptCombinations.map((u) => factory.build(u)),
       ...Array.from({ length: generated }, () => factory.build(filler())),
     ],
@@ -100,5 +111,20 @@ export async function loadNamedUsers(
   if (!Array.isArray(users)) {
     throw new Error(`${path} must export \`users\`, an array of SeedUser`);
   }
+  for (const user of users as SeedUser[]) checkProviders(user, path);
   return users as SeedUser[];
+}
+
+function checkProviders(user: SeedUser, path: string): void {
+  if (!user.providers) return;
+
+  const who = user.email ?? user.auth_id ?? user.first_name ?? 'a user';
+  if (!user.auth_id) {
+    throw new Error(`${path}: ${who} has \`providers\`, so it needs an auth_id`);
+  }
+
+  const unknown = user.providers.filter((p) => !PROVIDERS.includes(p));
+  if (unknown.length > 0) {
+    throw new Error(`${path}: ${who} has unknown providers: ${unknown.join(', ')}`);
+  }
 }

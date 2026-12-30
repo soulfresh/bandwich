@@ -13,9 +13,13 @@ module.exports = {
       },
     ],
   },
-  // Hono 5 and Faker 10 ship ESM only. Transform them (and any other ESM-only
-  // dep) instead of ignoring node_modules.
-  transformIgnorePatterns: ['/node_modules/(?!(hono|@hono|@faker-js)/)'],
+  // Ship ESM only:
+  // - Hono 5
+  // - Faker 10
+  // - Commander 15
+  // - jose
+  // Transform them (and any other ESM-only dep) instead of ignoring node_modules.
+  transformIgnorePatterns: ['/node_modules/(?!(hono|@hono|@faker-js|commander|jose)/)'],
   // Strip `.js` extensions that nodenext TS source uses in relative imports.
   moduleNameMapper: { '^(\\.{1,2}/.*)\\.js$': '$1' },
   clearMocks: true,

@@ -22,7 +22,9 @@ npx expo-doctor              # diagnose dependency and config issues
 pnpm lint && pnpm typecheck && pnpm test
 ```
 
-`pnpm dev:mobile` at the repo root is the same as `npx expo start` here.
+`./bw dev mobile` at the repo root builds the workspace packages this app
+imports from `dist`, then runs `expo start` with any arguments you add
+(`./bw dev mobile --web`).
 
 ## Layout
 

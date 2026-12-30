@@ -89,6 +89,12 @@ describe('planUsers', () => {
     expect(plan({ named: [{ auth_id: null }], count: 1 }).users[0]?.auth_id).toBeNull();
   });
 
+  test('leaves providers out of the rows to insert', () => {
+    const { users } = plan({ named: [{ auth_id: 'sam', providers: ['apple'] }], count: 1 });
+    expect(users[0]?.auth_id).toBe('sam');
+    expect(users[0]).not.toHaveProperty('providers');
+  });
+
   test('asks the filler for fresh overrides for every generated user', () => {
     let calls = 0;
     plan({
@@ -131,5 +137,19 @@ describe('loadNamedUsers', () => {
     await expect(loadNamedUsers(async () => ({ default: [] }), PATH)).rejects.toThrow(
       /must export `users`/,
     );
+  });
+
+  test.each([
+    ['no auth_id', { email: 'sam@example.com', providers: ['google'] }],
+    ['a null auth_id', { email: 'sam@example.com', auth_id: null, providers: ['google'] }],
+  ])('rejects providers on a user with %s', async (_, user) => {
+    await expect(loadNamedUsers(async () => ({ users: [user] }), PATH)).rejects.toThrow(
+      /sam@example\.com.*needs an auth_id/,
+    );
+  });
+
+  test('rejects an unknown provider', async () => {
+    const users = [{ auth_id: 'sam', providers: ['gogle'] }];
+    await expect(loadNamedUsers(async () => ({ users }), PATH)).rejects.toThrow(/gogle/);
   });
 });

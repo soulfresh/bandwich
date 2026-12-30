@@ -1,5 +1,1 @@
-import { Redirect } from 'expo-router';
-
-export default function Index() {
-  return <Redirect href="/sign-in" />;
-}
+export { default } from '@/screens/home';
