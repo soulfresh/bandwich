@@ -25,6 +25,8 @@
   "dependencies": {
     "@bandwich/types": "workspace:*",
     "@faker-js/faker": "10.6.0",
+    "es-toolkit": "catalog:",
+    "firebase-admin": "catalog:",
     "fishery": "2.4.0"
   },
   "devDependencies": {

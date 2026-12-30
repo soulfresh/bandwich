@@ -2,16 +2,19 @@ import { OpenAPIHono } from '@hono/zod-openapi';
 import { createApp } from '../../../app.js';
 import { onError } from '../../../errors.js';
 import type { PrivateTransactionEnv } from '../../../middleware/privateTransaction.js';
+import { authHeaders } from '../../../testing/auth.js';
 import { fakePool } from '../../../testing/fake-pool.js';
 import { registerLogin } from './login.js';
+
+jest.mock('../../../firebase.js');
 
 const FIND_USER = 'SELECT id FROM users WHERE auth_id = $1';
 const userId = '0199d1f2-7c3a-7b1e-8f00-1234567890ab';
 
-function loginRequest(token = 'valid-token') {
+function loginRequest(token?: string) {
   return {
     method: 'POST',
-    headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` },
+    headers: { 'content-type': 'application/json', ...authHeaders(token) },
     body: '{}',
   };
 }
@@ -28,9 +31,7 @@ describe('POST /v1/auth/login', () => {
     expect(await res.json()).toEqual({ userId });
   });
 
-  // Specified behaviour. Marked failing until the auth middleware verifies the
-  // token. When this starts passing, remove `.failing` so the suite enforces it.
-  it.failing('should return 401 if an invalid token is provided.', async () => {
+  it('should return 401 if an invalid token is provided.', async () => {
     const res = await buildApp().request('/v1/auth/login', loginRequest('not-a-token'));
     expect(res.status).toBe(401);
   });

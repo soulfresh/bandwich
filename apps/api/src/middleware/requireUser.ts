@@ -23,7 +23,7 @@ export interface UserEnv {
 export const createRequireUserMiddleware = (pool: Pool) => {
   return defineMiddleware<UserEnv>(async (c, next) => {
     // This will throw a 500 if the auth middleware hasn't run yet, which is what we want.
-    const authId = c.var.identity.authId;
+    const authId = c.var.identity.uid;
 
     const id = await getUserIdForAuthId(pool, authId);
 

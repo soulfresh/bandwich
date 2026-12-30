@@ -1,5 +1,10 @@
 import { getApps, initializeApp, type App } from 'firebase-admin/app';
-import { getAuth } from 'firebase-admin/auth';
+import { getAuth, type DecodedIdToken } from 'firebase-admin/auth';
+import type { OmitIndexSignature } from '@bandwich/types';
+
+export type AuthToken = OmitIndexSignature<DecodedIdToken> & {
+  name?: string;
+};
 
 let app: App | undefined;
 
@@ -15,7 +20,6 @@ function getAdminApp(): App {
   return app;
 }
 
-export async function verifyIdToken(idToken: string): Promise<{ uid: string }> {
-  const decoded = await getAuth(getAdminApp()).verifyIdToken(idToken);
-  return { uid: decoded.uid };
+export async function verifyIdToken(idToken: string): Promise<AuthToken> {
+  return await getAuth(getAdminApp()).verifyIdToken(idToken);
 }

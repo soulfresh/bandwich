@@ -19,7 +19,7 @@
     "@hono/node-server": "^2.1.11",
     "@hono/swagger-ui": "^0.6.4",
     "@hono/zod-openapi": "^1.6.4",
-    "firebase-admin": "^14.6.0",
+    "firebase-admin": "catalog:",
     "hono": "^5.0.0",
     "pg": "^8.23.1",
     "zod": "catalog:"
@@ -28,6 +28,7 @@
     "@bandwich/config-eslint": "workspace:*",
     "@bandwich/config-jest": "workspace:*",
     "@bandwich/config-typescript": "workspace:*",
+    "@bandwich/fixtures": "workspace:*",
     "@types/jest": "catalog:",
     "@types/node": "^26.1.1",
     "eslint": "catalog:",
