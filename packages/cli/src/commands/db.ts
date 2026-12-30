@@ -7,7 +7,9 @@ import {
   generateQueries,
   generateTypes,
   runSteps,
+  startAuthEmulator,
   startPostgres,
+  syncAuthEmulator,
   type Invocation,
 } from './run.ts';
 
@@ -41,10 +43,10 @@ export interface SeedOptions {
 }
 
 /**
- * Map `bw db seed` onto: start PostgreSQL, build the workspace packages the
+ * Map `bw db seed` onto: start PostgreSQL and the Auth emulator, build the workspace packages the
  * seed script imports from dist (@bandwich/fixtures, @bandwich/types; a
  * Turbo cache hit when nothing changed), run packages/db's seed script.
- * Does not migrate. Values pass through unchecked; the seed script validates
+ * Then give the emulator the same users. Does not migrate. Values pass through unchecked; the seed script validates
  * them.
  */
 export function buildSeedInvocations(options: SeedOptions): Invocation[] {
@@ -52,14 +54,16 @@ export function buildSeedInvocations(options: SeedOptions): Invocation[] {
   if (options.userCount !== undefined) args.push('--user-count', options.userCount);
   return [
     startPostgres(),
+    startAuthEmulator(),
     buildDbDependencies(),
     { command: 'pnpm', args: ['--filter', '@bandwich/db', 'seed', '--', ...args] },
+    syncAuthEmulator(),
   ];
 }
 
 /**
  * Map `bw db reset` onto: wipe the dev data volume so the role bootstrap
- * reruns, start PostgreSQL, apply every migration, regenerate types and
+ * reruns, start PostgreSQL and the Auth emulator, apply every migration, regenerate types and
  * queries, then seed with the default seed unless seeding is off. The local
  * answer to "undo" in a forward-only scheme.
  */
@@ -67,12 +71,13 @@ export function buildResetInvocations(options: { seed: boolean }): Invocation[] 
   const reset = [
     compose('down', '--volumes', '--remove-orphans'),
     startPostgres(),
+    startAuthEmulator(),
     dbmate('migrate'),
     generateTypes(),
     generateQueries(),
   ];
-  // The seed steps start with startPostgres(), which the reset already did.
-  return options.seed ? [...reset, ...buildSeedInvocations({}).slice(1)] : reset;
+  // The seed steps start both services first, which the reset already did.
+  return options.seed ? [...reset, ...buildSeedInvocations({}).slice(2)] : reset;
 }
 
 /** `bw db psql` connects as this role unless --user is given: the role the API and seed use. */

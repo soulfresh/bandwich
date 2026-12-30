@@ -6,6 +6,8 @@ import {
 } from './db.ts';
 
 const START = { command: 'docker', args: ['compose', 'up', '-d', '--wait', 'postgres'] };
+const AUTH = { command: 'docker', args: ['compose', 'up', '-d', '--wait', 'firebase-auth'] };
+const SYNC_AUTH = { command: 'pnpm', args: ['--filter', '@bandwich/db', 'sync-auth'] };
 const TYPES = { command: 'pnpm', args: ['--filter', '@bandwich/types', 'generate'] };
 const QUERIES = { command: 'pnpm', args: ['--filter', '@bandwich/db', 'generate'] };
 
@@ -36,6 +38,7 @@ describe('buildResetInvocations', () => {
   const RESET = [
     { command: 'docker', args: ['compose', 'down', '--volumes', '--remove-orphans'] },
     START,
+    AUTH,
     { command: 'docker', args: ['compose', 'run', '--rm', 'dbmate', 'migrate'] },
     TYPES,
     QUERIES,
@@ -46,6 +49,7 @@ describe('buildResetInvocations', () => {
       ...RESET,
       BUILD_DEPS,
       { command: 'pnpm', args: ['--filter', '@bandwich/db', 'seed', '--', '--seed', '1'] },
+      SYNC_AUTH,
     ]);
   });
 
@@ -55,16 +59,18 @@ describe('buildResetInvocations', () => {
 });
 
 describe('buildSeedInvocations', () => {
-  test('starts postgres, builds what the seed imports, then seeds with the default seed', () => {
+  test('starts postgres, builds what the seed imports, seeds with the default seed, then fills the auth emulator', () => {
     expect(buildSeedInvocations({})).toEqual([
       START,
+      AUTH,
       BUILD_DEPS,
       { command: 'pnpm', args: ['--filter', '@bandwich/db', 'seed', '--', '--seed', '1'] },
+      SYNC_AUTH,
     ]);
   });
 
   test('passes the user count and seed through to the seed script', () => {
-    expect(buildSeedInvocations({ userCount: '50', seed: '42' }).at(-1)).toEqual({
+    expect(buildSeedInvocations({ userCount: '50', seed: '42' }).at(-2)).toEqual({
       command: 'pnpm',
       args: ['--filter', '@bandwich/db', 'seed', '--', '--seed', '42', '--user-count', '50'],
     });

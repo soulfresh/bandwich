@@ -18,6 +18,30 @@ services:
       timeout: 3s
       retries: 10
 
+  # Firebase Auth emulator. Starts empty; `./bw dev api` and `./bw db seed` fill
+  # it from the database. Published on loopback only: anyone who can reach it
+  # can sign in as any user.
+  firebase-auth:
+    build:
+      context: docker/firebase-auth
+      args:
+        FIREBASE_TOOLS_VERSION: 16.0.1
+    # Bump the tag with the version above so Compose builds a new image.
+    image: bandwich-firebase-auth:16.0.1
+    init: true
+    ports:
+      # auth endpoint
+      - '127.0.0.1:9099:9099'
+      # auth UI endpoint
+      - '127.0.0.1:4000:4000'
+    volumes:
+      - ./firebase.json:/app/firebase.json:ro
+    healthcheck:
+      test: ['CMD', 'node', '-e', "fetch('http://127.0.0.1:9099').catch(() => process.exit(1))"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
   # dbmate service for running migrations
   dbmate:
     image: ghcr.io/amacneil/dbmate:2.39

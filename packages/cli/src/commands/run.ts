@@ -37,6 +37,15 @@ export const compose = (...args: string[]): Invocation => ({
 /** Start the dev PostgreSQL (no-op if already running) and wait until healthy. */
 export const startPostgres = (): Invocation => compose('up', '-d', '--wait', 'postgres');
 
+/** Start the Firebase Auth emulator (no-op if already running) and wait until healthy. */
+export const startAuthEmulator = (): Invocation => compose('up', '-d', '--wait', 'firebase-auth');
+
+/** Give the Auth emulator, which starts empty, the users in the dev database. */
+export const syncAuthEmulator = (): Invocation => ({
+  command: 'pnpm',
+  args: ['--filter', '@bandwich/db', 'sync-auth'],
+});
+
 /**
  * Build the workspace packages that packages/db imports from dist
  * (@bandwich/fixtures, @bandwich/types). A Turbo cache hit when nothing changed.

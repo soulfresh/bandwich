@@ -186,7 +186,7 @@ Carried forward: recovery mechanics, the `transaction:false` rule, squawk.
   Cloud SQL will not let you remove it). TEMPORARY is granted to `write`, not
   `readonly`.
 - [x] The test harness (2026-12-18): pgTAP, run by `pg_prove --runtests`
-  inside a throwaway container built from `packages/db/docker/Dockerfile`
+  inside a throwaway container built from `docker/postgres-test/Dockerfile`
   (`docker-compose.test.yml`, `scripts/test-pgtap.sh`, `./bw test db`). Tests are
   `test_*` functions in `tests/*.sql`; the prelude starts every test as
   `readonly` and each test switches to the role it is about. Connection
@@ -491,6 +491,14 @@ Carried forward: recovery mechanics, the `transaction:false` rule, squawk.
 
 - [ ] The rule for writing a `transaction:false` file so a rerun after partial
   failure is safe (dbmate records nothing on failure and replays the file).
+- [ ] Consistent rules around file imports
+  - extensionless imports?
+  - index files as barrel exports only?
+- [ ] UI dev skills/rules
+  - theming
+  - accessibility
+  - component reuse
+  - code spacing (add new lines to group code or make code more readable)
 
 ## 7. Staging environment
 

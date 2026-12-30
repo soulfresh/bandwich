@@ -112,7 +112,7 @@ to the file so the transaction-only rules apply.
     ./bw db seed      # insert generated data (same data every run; see Seeding)
     ./bw db reset     # wipe the data volume (roles bootstrap reruns), migrate from scratch, seed;
                       # --no-seed to leave it empty
-    ./bw dev api      # the above migrate, then the API, client and db watchers
+    ./bw dev api      # the above migrate, fill the auth emulator, then the API, client and db watchers
     ./bw gen db migration <snake_case_name>   # new empty migration file
 
 Or by hand, from the repo root (`.env` is optional):
@@ -217,6 +217,21 @@ Fixture emails are `first.last.N@example.com` with a per-process counter
 produces the same emails again; what a rerun should do is the insert
 path's decision.
 
+### Signing in as a seeded user
+
+`./bw db seed`, `./bw db reset` and `./bw dev api` end by running
+`sync-auth.ts`, which imports every user with an `auth_id` into the Firebase
+Auth emulator. `auth_id` becomes the Firebase uid; any fixed string works.
+Users you signed up yourself are restored too, because the list comes from the
+database.
+
+`providers` on an entry in `users.local.ts` sets how that user signs in:
+`['google']` (the default), `['apple']` or both. It is only used for the
+emulator, is never written to the database, and needs an explicit `auth_id`.
+
+- `auth-users.ts`, `sync-auth.ts`: AI-maintained; the first is unit-tested.
+- `list-auth-users.ts`: the one query, delegated to AI on 2026-12-30.
+
 ## Query tests (Jest)
 
     ./bw test queries                          # every src/**/*.db.test.ts
@@ -290,7 +305,7 @@ Test files: `roles.sql`, `role_attributes.sql`, `database_grants.sql`,
 test switches to the role it is about; the prelude starts every test as
 `readonly`.
 
-The test container is built from `docker/Dockerfile`: stock `postgres:18`
+The test container is built from `docker/postgres-test/Dockerfile` at the repo root: stock `postgres:18`
 plus the `postgresql-18-pgtap` and `pg_prove` packages from the PGDG
 repository the image already uses. It runs with `lc_messages=C` so error
 messages asserted with `throws_ok` are the untranslated English in the

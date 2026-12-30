@@ -7,7 +7,7 @@
 # packages/db/docker-entrypoint-initdb.d is exercised on every run.
 services:
   postgres:
-    build: packages/db/docker
+    build: docker/postgres-test
     image: bandwich-postgres-test:18
     # Test-only server settings. lc_messages=C pins error messages to the
     # untranslated English that tests assert on with throws_ok.

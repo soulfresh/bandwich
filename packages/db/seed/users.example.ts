@@ -14,12 +14,15 @@ import type { SeedUser } from './plan-users.ts';
  * in users.local.ts only.
  */
 export const users: SeedUser[] = [
-  // You, signed up: your real email and your Firebase Auth uid in the dev project.
+  // You, signed up: your real email and any fixed auth id. The
+  // Auth emulator uses it as your Firebase uid. `providers` is how you sign in
+  // there: 'google' (the default), 'apple' or both.
   {
     first_name: 'Alex',
     last_name: 'Example',
     email: 'alex@example.com',
     auth_id: 'replace-with-your-firebase-uid',
+    providers: ['google', 'apple'],
   },
   // You, invited but not signed up yet: a second address and no auth id.
   { first_name: 'Alex', last_name: 'Example', email: 'alex+invited@example.com', auth_id: null },

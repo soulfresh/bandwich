@@ -20,10 +20,14 @@ boundaries in `CLAUDE.md` take precedence over anything here.
   `./bw check` runs lint, lint:root, typecheck, and format:check; `./bw fix`
   runs lint:fix, lint:root:fix, and typecheck, then format. A package with a
   `lint` script also needs a matching `lint:fix`. Dev servers run directly:
-  `pnpm dev:mobile`, `pnpm dev:api`, `pnpm dev:storybook`.
+  `./bw dev mobile [expo args]`, `./bw dev api`, `pnpm dev:storybook`.
 - `./bw` at the repo root is the project CLI for common tasks (`./bw --help`).
   Node 26 runs its TypeScript source in `packages/cli` directly, so there is no
   build step; add a command there rather than a new root `package.json` script.
+- Images for local development and tests live in `docker/<name>/` and are
+  built by the root Compose files. A deployable app's Dockerfile lives with
+  the app. `packages/db/docker-entrypoint-initdb.d` is role setup SQL, not an
+  image, and stays in `packages/db`.
 - `docs/TODO.md` is the working checklist for the current milestone. Specs go
   in `docs/specs/`, plans in `docs/plans/`, decisions in `docs/decisions/`.
 
@@ -91,7 +95,12 @@ boundaries in `CLAUDE.md` take precedence over anything here.
   the keys are listed in `.env.example`. Values are inlined into the bundle,
   so nothing secret goes there.
 - Firebase Auth uses the Firebase JS SDK, initialised lazily in `src/auth/`.
-  Screens do not import Firebase directly.
+  Screens do not import Firebase directly; they use `useSession()` from
+  `src/auth/session.tsx`. A session is signed in only once
+  `POST /v1/auth/login` has accepted the token. `app/_layout.tsx` guards
+  routes with `Stack.Protected`.
+- Sign-in works on web only (Google and Apple popups). The buttons are
+  disabled on iOS and Android until there is a development build.
 - Simulators work from `npx expo start` without an Expo account. EAS Build,
   EAS Update, and development builds are deferred until native sign-in needs
   them.
@@ -152,7 +161,15 @@ boundaries in `CLAUDE.md` take precedence over anything here.
 - Every environment variable has a committed `.env.example` entry with an
   empty value or a safe local default. Real `.env` files are git-ignored.
 - `apps/api/.env`: `PORT`, `CORS_ORIGINS`, `GOOGLE_APPLICATION_CREDENTIALS`,
-  `FIREBASE_PROJECT_ID`. The server starts without Firebase credentials.
+  `FIREBASE_PROJECT_ID`, `FIREBASE_AUTH_EMULATOR_HOST`. The server starts
+  without Firebase credentials. Never set the emulator host on a deployed API:
+  it makes the Admin SDK accept unsigned tokens.
+- Local auth is the Firebase Auth emulator, the `firebase-auth` Compose
+  service (project `demo-bandwich`, API on 9099, UI on
+  http://127.0.0.1:4000). `./bw dev api`, `./bw db seed` and `./bw db reset`
+  start it and import every database user that has an `auth_id`, with
+  `auth_id` as the Firebase uid, because it forgets its users when it stops.
+  See Seeding in `packages/db/README.md`.
 - Root `.env`: optional overrides for the local container's superuser,
   password, database name, host port, and the `migrator` and `application`
   role passwords. Every value has a default, so the file is not required.

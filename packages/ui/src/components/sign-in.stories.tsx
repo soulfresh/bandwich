@@ -13,3 +13,6 @@ type Story = StoryObj<typeof meta>;
 export const Idle: Story = {};
 export const Loading: Story = { args: { loading: true } };
 export const Error: Story = { args: { error: 'Could not sign in. Try again.' } };
+export const Unavailable: Story = {
+  args: { disabled: true, notice: 'Sign-in is only available on the web for now.' },
+};

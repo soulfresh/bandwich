@@ -1,28 +1,21 @@
-import { useCallback, useState } from 'react';
 import { SignIn } from '@bandwich/ui';
-import { getIdToken } from '@/auth';
+import { isSignInSupported } from '@/auth';
+import { useSession } from '@/auth/session';
 
 export default function SignInScreen() {
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | undefined>();
-
-  const notYet = useCallback(async (provider: 'google' | 'apple') => {
-    setLoading(true);
-    setError(undefined);
-    try {
-      const token = await getIdToken();
-      console.log(`[sign-in] ${provider} pressed; token=${token}`);
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+  const { session, signIn } = useSession();
+  // Before the session is known, so the static web export and the first client
+  // render agree, this is `loading` everywhere.
+  const unsupported = session.status !== 'loading' && !isSignInSupported();
 
   return (
     <SignIn
-      onGoogle={() => void notYet('google')}
-      onApple={() => void notYet('apple')}
-      loading={loading}
-      error={error}
+      onGoogle={() => void signIn('google')}
+      onApple={() => void signIn('apple')}
+      loading={session.status === 'loading'}
+      error={session.status === 'signed-out' ? session.error : undefined}
+      disabled={unsupported}
+      notice={unsupported ? 'Sign-in is only available on the web for now.' : undefined}
     />
   );
 }
