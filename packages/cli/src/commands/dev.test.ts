@@ -48,6 +48,22 @@ describe('buildDevAll', () => {
   });
 });
 
+describe('bw dev ui', () => {
+  test.each([
+    ['opens a browser by default', [], ['--open']],
+    ['passes other arguments through', ['--port', '6007'], ['--open', '--port', '6007']],
+    ['does not repeat an explicit --open', ['--open'], ['--open']],
+    ['--no-open leaves the browser alone', ['--no-open', '--port', '6007'], ['--port', '6007']],
+  ])('%s', async (_, args, expected) => {
+    await createProgram('/repo').parseAsync(['dev', 'ui', ...args], { from: 'user' });
+    expect(spawnSync).toHaveBeenCalledWith(
+      'pnpm',
+      ['dev:storybook', ...expected],
+      expect.objectContaining({ cwd: '/repo' }),
+    );
+  });
+});
+
 describe('bw dev mobile', () => {
   test.each([[['--web']], [['--ios', '--clear']], [['--port', '8090']]])(
     'passes %j through to expo unchanged',

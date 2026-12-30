@@ -21,8 +21,13 @@ import {
  * Migration output is shown before the server logs.
  *
  * `bw dev mobile`: the Expo dev server. `args` go to `expo start` unchanged.
+ *
+ * `bw dev ui`: Storybook for packages/ui. `args` go to `storybook dev` unchanged.
  */
-export function buildDevInvocations(target: 'api' | 'mobile', args: string[] = []): Invocation[] {
+export function buildDevInvocations(
+  target: 'api' | 'mobile' | 'ui',
+  args: string[] = [],
+): Invocation[] {
   switch (target) {
     case 'api':
       return [
@@ -36,6 +41,8 @@ export function buildDevInvocations(target: 'api' | 'mobile', args: string[] = [
       ];
     case 'mobile':
       return [{ command: 'pnpm', args: ['dev:mobile', ...args] }];
+    case 'ui':
+      return [{ command: 'pnpm', args: ['dev:storybook', ...args] }];
   }
 }
 
@@ -97,6 +104,29 @@ Sign-in needs the API and Auth emulator: use ./bw dev all instead, or run
     )
     .action((args: string[]) => {
       runSteps(buildDevInvocations('mobile', args), repoRoot);
+    });
+
+  dev
+    .command('ui')
+    .description('run Storybook for the shared components in packages/ui and open it')
+    .argument('[args...]', 'passed to `storybook dev`')
+    // Storybook opens a browser only with --open, and has no --no-open.
+    .option('--no-open', 'do not open a browser')
+    .allowUnknownOption()
+    .addHelpText(
+      'after',
+      `
+Examples:
+  ./bw dev ui               open Storybook, on http://localhost:6006
+  ./bw dev ui --no-open     start it without opening a browser
+  ./bw dev ui --port 6007   use another port
+
+Set BROWSER in packages/ui/.env.local to choose the browser, e.g. BROWSER=safari.`,
+    )
+    .action((args: string[], options: { open: boolean }) => {
+      const rest = args.filter((arg) => arg !== '--open');
+      const storybookArgs = options.open ? ['--open', ...rest] : rest;
+      runSteps(buildDevInvocations('ui', storybookArgs), repoRoot);
     });
 
   dev
