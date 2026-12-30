@@ -40,8 +40,13 @@ describe('runWithBackground', () => {
     [true, '1'],
     [false, 'unset'],
   ])('with color %s, FORCE_COLOR is %s for the background command', async (color, expected) => {
+    // Jest sets FORCE_COLOR itself when run from a terminal that supports colour.
+    const env = { ...process.env };
+    delete env.FORCE_COLOR;
+    const replaced = jest.replaceProperty(process, 'env', env);
     const script = `console.log(process.env.FORCE_COLOR ?? 'unset'); ${FOREVER}`;
     const { output } = await run({ background: { name: 'api', ...node(script) } }, { color });
+    replaced.restore();
     expect(output).toBe(`${expected}\n`);
   });
 
