@@ -15,8 +15,10 @@ Band management app. Monorepo managed with pnpm and Turborepo.
     corepack enable                 # pnpm 12 is selected from packageManager (alternative: npm install -g pnpm@12, fails with EEXIST if pnpm is a corepack shim)
     pnpm install
     cp .env.example .env            # optional: local Postgres credentials and port
-    cp apps/api/.env.example apps/api/.env
-    cp apps/mobile/.env.example apps/mobile/.env   # signs in through the local Auth emulator
+
+The API and the app read committed defaults from their `.env.development`, which
+sign in through the local Auth emulator. To change a value on your machine, put
+only that value in a `.env.local` beside it.
 
 ## Commands
 

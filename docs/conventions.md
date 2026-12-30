@@ -92,9 +92,10 @@ boundaries in `CLAUDE.md` take precedence over anything here.
   non-Expo dev dependencies.
 - Web output is `static` (`app.json`). There is no Expo server and no API
   routes in the app.
-- Public config comes from `EXPO_PUBLIC_*` variables in `apps/mobile/.env`;
-  the keys are listed in `.env.example`. Values are inlined into the bundle,
-  so nothing secret goes there.
+- Public config comes from `EXPO_PUBLIC_*` variables. Development values are in
+  `apps/mobile/.env.development`, which Expo does not load for production
+  exports; those need the variables set in the build environment. Values are
+  inlined into the bundle, so nothing secret goes there.
 - Firebase Auth uses the Firebase JS SDK, initialised lazily in `src/auth/`.
   Screens do not import Firebase directly; they use `useSession()` from
   `src/auth/session.tsx`. A session is signed in only once
@@ -159,9 +160,19 @@ boundaries in `CLAUDE.md` take precedence over anything here.
 
 ## Environment and secrets
 
-- Every environment variable has a committed `.env.example` entry with an
-  empty value or a safe local default. Real `.env` files are git-ignored.
-- `apps/api/.env`: `PORT`, `CORS_ORIGINS`, `GOOGLE_APPLICATION_CREDENTIALS`,
+- `apps/api` and `apps/mobile` commit their development defaults in
+  `.env.development`. Overrides go in a git-ignored `.env.local` beside it,
+  holding only the values that differ. Every variable has an entry in
+  `.env.development`; one with no safe default (a secret, a local path) is
+  commented out with a note to set it in `.env.local`. Never commit a secret
+  or load `.env.development` on a deployed service. Do not add a plain `.env`
+  to either app: the API ignores it and Expo loads it in production exports.
+- Expo loads both files by name. The API loads them through the `--env-file`
+  flags in its `dev` script; `start` loads none. Variables already set in the
+  shell win over both files.
+- The repo root and `packages/ui` hold only optional overrides, so they keep a
+  committed `.env.example` (copied to `.env` and `.env.local` respectively).
+- `apps/api/.env.development`: `PORT`, `CORS_ORIGINS`, `GOOGLE_APPLICATION_CREDENTIALS`,
   `FIREBASE_PROJECT_ID`, `FIREBASE_AUTH_EMULATOR_HOST`. The server starts
   without Firebase credentials. Never set the emulator host on a deployed API:
   it makes the Admin SDK accept unsigned tokens.
