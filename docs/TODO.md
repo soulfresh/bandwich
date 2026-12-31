@@ -453,10 +453,8 @@ Carried forward: recovery mechanics, the `transaction:false` rule, squawk.
     belongs is open; proposed 503.
   - `withTransaction` rejects with an `AggregateError` when ROLLBACK also
     fails; the original error is first.
-  - `ApiHttpError` does not allow 503 yet.
-  - `onError` logs the whole error, including a constraint error's `detail`,
-    which contains the value. Decided: drop `detail`; see "API logging with
-    levels" under "Next milestones".
+  - Done with the logging work (2026-12-31): `ApiHttpError` allows 503, and the
+    logger drops a constraint error's `detail`, which contains the value.
 - [ ] Retry once in `withTransaction`. Build with the first write that touches
   several rows.
   - Release the connection before the delay, and log every retry: regular
@@ -596,8 +594,8 @@ instance and Cloud Run service; production repeats the same setup.
   logger, `packages/logger`, for the API and the mobile app: levels, coloured
   output with objects anywhere in the message, JSON for Cloud Logging, request
   IDs, and tests that print no logs unless asked to. The design, the reasons for
-  it and the rules on
-  what may be logged are in `docs/specs/2026-12-30-logging-design.md`.
+  it and the rules on what may be logged are in
+  `docs/specs/2026-12-30-logging-design.md`.
 
   | Where | Colours | Level |
   | --- | --- | --- |
@@ -613,7 +611,16 @@ instance and Cloud Run service; production repeats the same setup.
     401 (2026-12-30).
   - [x] AI (delegated 2026-12-30, including the changes to `middleware/auth.ts`
     and the log lines in `apps/api/src/db/`): build it.
-  - [ ] Check how ANSI colours look in Safari and Firefox consoles.
+  - [x] App (2026-12-31): session logs, what Firebase returns without its
+    tokens, and a coloured line per API request. Auth and logging moved to
+    `src/services/`. A failed sign-out is logged and keeps the user signed in.
+  - [x] Prefixes (2026-12-31): `logger.extend('auth', 'magenta')`. They all
+    follow the main logger's level.
+  - [x] Show the level by the colour of the time instead of a word
+    (2026-12-31). The word stays when colours are off.
+  - [x] Only `packages/logger` tests logging (2026-12-31). Log checks removed
+    from the API and app tests.
+  - [x] Human: check the logs in iOS, Safari and Firefox (2026-12-31).
   - [ ] Before the first deploy: check how long Cloud Logging keeps logs, and
     mention it in the privacy policy. Names and emails of deleted accounts stay
     in the logs until they expire.
