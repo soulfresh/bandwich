@@ -454,8 +454,9 @@ Carried forward: recovery mechanics, the `transaction:false` rule, squawk.
   - `withTransaction` rejects with an `AggregateError` when ROLLBACK also
     fails; the original error is first.
   - `ApiHttpError` does not allow 503 yet.
-  - `onError` logs the whole error, and a constraint error's `detail` contains
-    the value (an email address). Decide what is safe to log.
+  - `onError` logs the whole error, including a constraint error's `detail`,
+    which contains the value. Decided: drop `detail`; see "API logging with
+    levels" under "Next milestones".
 - [ ] Retry once in `withTransaction`. Build with the first write that touches
   several rows.
   - Release the connection before the delay, and log every retry: regular
@@ -499,6 +500,13 @@ Carried forward: recovery mechanics, the `transaction:false` rule, squawk.
   - accessibility
   - component reuse
   - code spacing (add new lines to group code or make code more readable)
+- [ ] CLI improvements
+  - [ ] bw check/fix --typescript/-t --lint/-l --prettier/-p
+  - [ ] bw check/fix [package/app]
+- [ ] mobile dev skill
+  - indicate my poor grammar and typos
+  - lean towards brief responses in a more turn-by-turn conversation
+  - limited code blocks: instead describe the code flow
 
 ## 7. Staging environment
 
@@ -584,6 +592,39 @@ instance and Cloud Run service; production repeats the same setup.
   - Decide before the first app store release: how to require a minimum app
     version, and whether CI should check a committed `openapi.json` so that
     contract changes show up in review.
+- **API logging with levels** (planned 2026-12-30, not started). One shared
+  logger, `packages/logger`, for the API and the mobile app: levels, coloured
+  output with objects anywhere in the message, JSON for Cloud Logging, request
+  IDs, and tests that print no logs unless asked to. The design, the reasons for
+  it and the rules on
+  what may be logged are in `docs/specs/2026-12-30-logging-design.md`.
+
+  | Where | Colours | Level |
+  | --- | --- | --- |
+  | Jest | On; off when `CI` is set | Silent; `LOG_LEVEL` to show |
+  | API, development | On; `LOG_COLOR=false` for a log file | `debug`, or `LOG_LEVEL` |
+  | API, deployed | Off (JSON) | `info`, or `LOG_LEVEL` |
+  | Mobile, all development builds and production web | On | `debug` |
+  | Mobile, production iOS and Android | Off | `debug` |
+
+  - [x] Human: what is safe to log (2026-12-30). Never credentials or band
+    content; names and emails are fine.
+  - [x] Human: a Firebase failure that is not the token's fault is a 503, not a
+    401 (2026-12-30).
+  - [ ] AI (delegated 2026-12-30, including the changes to `middleware/auth.ts`
+    and the log lines in `apps/api/src/db/`): build it.
+  - [ ] Check how ANSI colours look in Safari and Firefox consoles.
+  - [ ] Before the first deploy: check how long Cloud Logging keeps logs, and
+    mention it in the privacy policy. Names and emails of deleted accounts stay
+    in the logs until they expire.
+- **Mobile error reporting** (raised 2026-12-30, not started). Production logs
+  stay on the user's device, so we would not see their errors. Compare services
+  such as Sentry and Crashlytics, including web support, before the first app
+  store release. Decide then whether names and emails may be sent to it.
+  - Until then, on-device logs are in Console.app on iOS (subsystem
+    `com.facebook.react.log`, category `javascript`) and in Logcat on Android
+    (tag `ReactNativeJS`). iOS normally saves `console.error` to disk but keeps
+    `console.warn` only in memory, so warnings may be gone later.
 - **Bands and membership.** First multi-tenant tables, first RLS policies, first cross-tenant tests. Replaces the scaffold endpoint.
   - [ ] Make creating a band safe to retry, before the endpoint ships. If the
     connection drops while `COMMIT` waits for its reply, or the phone loses
@@ -615,7 +656,7 @@ not lost.
 - Infrastructure: Terraform for Cloud SQL, Cloud Storage, Cloud Run, Firebase Hosting; Firebase emulators in Compose.
 - CI/CD: GitHub Actions is in place for checks; deploys undecided. EAS Build and Updates deferred until native sign-in needs them.
 - Environments: dev (local Docker), staging, production; preview channels.
-- Observability: Cloud Logging and error reporting for the API; database monitoring undecided; mobile side not important.
+- Observability: Cloud Logging and error reporting for the API; database monitoring undecided; mobile error reporting is under "Next milestones".
 - Testing: no end-to-end suite.
 - Imports: one style for relative imports instead of three (`.js` in packages compiled to `dist/`, `.ts` in packages Node runs directly, none in bundled packages). Plan: write `.ts` everywhere Node runs the code and turn on TypeScript's `rewriteRelativeImportExtensions` for the compiled packages (`types`, `fixtures`, `api-client`, `api`). Also covers: Kanel's generated imports (`tsModuleFormat`/`importsExtension` in `packages/types/kanel.config.cjs`, regenerate, drift check), the Jest preset's `.js`-stripping `moduleNameMapper`, the `tsx` watcher in `pnpm dev:api`, and the "Node packages import with `.js`" line in `docs/conventions.md`. Check whether Metro accepts `.ts` imports, which would make the bundled packages match too.
 

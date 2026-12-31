@@ -97,11 +97,11 @@ boundaries in `CLAUDE.md` take precedence over anything here.
   `apps/mobile/.env.development`, which Expo does not load for production
   exports; those need the variables set in the build environment. Values are
   inlined into the bundle, so nothing secret goes there.
-- Firebase Auth uses the Firebase JS SDK, initialised lazily in `src/auth/`.
-  Screens do not import Firebase directly; they use `useSession()` from
-  `src/auth/session.tsx`. A session is signed in only once
-  `POST /v1/auth/login` has accepted the token. `app/_layout.tsx` guards
-  routes with `Stack.Protected`.
+- Firebase Auth uses the Firebase JS SDK, initialised lazily in
+  `src/services/auth/`. Screens do not import Firebase directly;
+  they use `useSession()` from `src/services/auth/session.tsx`. A session is
+  signed in only once `POST /v1/auth/login` has accepted the token.
+  `app/_layout.tsx` guards routes with `Stack.Protected`.
 - Sign-in works on web only (Google and Apple popups). The buttons are
   disabled on iOS and Android until there is a development build.
 - Simulators work from `npx expo start` without an Expo account. EAS Build,
@@ -165,10 +165,14 @@ boundaries in `CLAUDE.md` take precedence over anything here.
 
 ## Logging
 
-- Use `logger` from `src/logger.ts` in `apps/api` and `apps/mobile`, never
-  `console`: `logger.info(red('Not found:'), song.id, error)`. It takes any
-  values in any order. A colour helper inside a template string loses its
-  colour.
+- Use `logger`, never `console`. It is in `src/logger.ts` in `apps/api` and
+  `src/services/logging` in `apps/mobile`:
+  `logger.info(red('Not found:'), song.id, error)`. It takes any values in any
+  order. A colour helper inside a template string loses its colour.
+- `logger.extend('auth', 'magenta')` returns a logger whose lines start with
+  `[auth]`. It has no level of its own; `logger.level` controls them all. The
+  app's are defined together in `src/services/logging`, one colour each. Do not
+  name one `api`: `./bw dev all` marks the API server's lines with it.
 - In lines that stay in the code, log chosen fields, not whole objects. Never
   log credentials, tokens, signed URLs, request bodies or a band's content
   (songs, charts, annotations, setlists, recordings); log an ID instead. Names
@@ -182,8 +186,9 @@ boundaries in `CLAUDE.md` take precedence over anything here.
   connections, or they carry another request's ID.
 - Tests are silent. Show logs with
   `LOG_LEVEL=debug pnpm --filter @bandwich/api test <file>`, or part of an API
-  test with `withLogs()` from `src/testing/logs.ts`. Assert on a log line by
-  spying on `logger`.
+  test with `withLogs()` from `src/testing/logs.ts`.
+- Do not test what the code logs: rewording a log line must never fail a test.
+  Only `packages/logger` tests logging.
 
 ## Environment and secrets
 
