@@ -71,6 +71,23 @@ describe('pretty output', () => {
     expect(lines[0]?.text).toMatch(/id: 7.*after/s);
   });
 
+  test.each([
+    ['debug', 90],
+    ['info', 34],
+    ['warn', 33],
+    ['error', 31],
+  ] as const)('shows %s by the colour of the time, without the word', (level, code) => {
+    build({ colors: true })[level]('hello');
+    expect(lines[0]?.text).toMatch(
+      new RegExp(`^${ESC}\\[${code}m\\d\\d:\\d\\d:\\d\\d${ESC}\\[39m hello$`),
+    );
+  });
+
+  test('names the level when colours are off, as nothing else would show it', () => {
+    build().warn('hello');
+    expect(lines[0]?.text).toMatch(/^\d\d:\d\d:\d\d WARN hello$/);
+  });
+
   test('has no colour codes when colours are off', () => {
     build().info(red('before'), { id: 7 }, new Error('failed'));
     expect(lines[0]?.text).toContain('before');
@@ -156,12 +173,9 @@ describe('what the console is given', () => {
   test('has the colours on both sides of an object in the format string', () => {
     const logger = build({ colors: true, context: () => ({ requestId: 'r1' }) });
     logger.info(red('50%'), { id: 7 }, blue('after'));
-    const level = `${ESC}[34m${ESC}[1mINFO${ESC}[22m${ESC}[39m`;
     const context = `${ESC}[90mrequestId=r1${ESC}[39m`;
     expect(lines[0]?.args).toEqual([
-      expect.stringContaining(
-        `${level} ${ESC}[31m50%%${ESC}[39m %o ${ESC}[34mafter${ESC}[39m ${context}`,
-      ),
+      expect.stringContaining(`${ESC}[31m50%%${ESC}[39m %o ${ESC}[34mafter${ESC}[39m ${context}`),
       { id: 7 },
     ]);
   });
@@ -265,7 +279,7 @@ describe('extend', () => {
   test('starts every line with a coloured prefix', () => {
     const auth = build({ colors: true }).extend('auth', 'magenta');
     auth.info('Signed in');
-    expect(lines[0]?.text).toMatch(/INFO.*\[35m\[auth\].*Signed in/);
+    expect(lines[0]?.text).toMatch(/\[35m\[auth\].*Signed in/);
   });
 
   test('keeps the prefix when colours are off, and leaves the parent without one', () => {

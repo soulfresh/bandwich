@@ -66,10 +66,12 @@ logger.level = 'debug';
   `gray`, each with `.bold`, plus `bold`. A helper returns a marked object, not
   a string, and the logger decides whether to colour it. Inside a template
   string it becomes its plain text, without colour.
-- **Pretty format:** time, level, then the values in order. `colors: false`
-  produces no ANSI codes. Each level uses the
-  console method of the same name, so that the level filter in a browser's
-  DevTools works and iOS saves errors to disk.
+- **Pretty format:** time, then the values in order. The colour of the time shows
+  the level: gray for `debug`, blue for `info`, yellow for `warn`, red for
+  `error`. `colors: false` produces no ANSI codes, and writes the level as a
+  word after the time instead. Each level uses the console method of the same
+  name, so that the level filter in a browser's DevTools works and iOS saves
+  errors to disk.
 - **What the console receives:** one string if every value is text. Otherwise
   a format string with `%o` for each object, followed by the objects: browsers
   read colour codes only in the format string, and this keeps objects

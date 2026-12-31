@@ -132,10 +132,11 @@ function createPrettyWriter(colors: boolean, inspect?: (value: object) => string
   return (method, prefixes, values, context) => {
     const details = Object.entries(context).map(([key, value]) => `${key}=${safeString(value)}`);
     const suffix = details.length > 0 ? [gray(details.join(' '))] : [];
-    const time = gray(new Date().toTimeString().slice(0, 8));
-    const label = LEVEL_COLOR[method].bold(method.toUpperCase());
+    // The colour of the time shows the level. Without colours, name it.
+    const time = LEVEL_COLOR[method](new Date().toTimeString().slice(0, 8));
+    const level = colors ? [] : [method.toUpperCase()];
     const tags = prefixes.map(({ text, color }) => colorsByName[color](`[${text}]`));
-    const parts = [time, label, ...tags, ...values, ...suffix];
+    const parts = [time, ...level, ...tags, ...values, ...suffix];
     console[method](...toConsoleArguments(parts.map(render)));
   };
 }
