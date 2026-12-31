@@ -260,3 +260,49 @@ test.each(['pretty', 'json'] as const)('%s output never throws', (format) => {
   expect(() => build({ format }).info(circular, Symbol('s'), undefined)).not.toThrow();
   expect(() => build({ format, context }).info('hello')).not.toThrow();
 });
+
+describe('extend', () => {
+  test('starts every line with a coloured prefix', () => {
+    const auth = build({ colors: true }).extend('auth', 'magenta');
+    auth.info('Signed in');
+    expect(lines[0]?.text).toMatch(/INFO.*\[35m\[auth\].*Signed in/);
+  });
+
+  test('keeps the prefix when colours are off, and leaves the parent without one', () => {
+    const logger = build();
+    logger.extend('auth', 'magenta').info('child');
+    logger.info('parent');
+    expect(lines[0]?.text).toMatch(/INFO \[auth\] child$/);
+    expect(lines[1]?.text).toMatch(/INFO parent$/);
+  });
+
+  test('can be nested', () => {
+    build().extend('auth', 'magenta').extend('firebase', 'cyan').info('hello');
+    expect(lines[0]?.text).toMatch(/INFO \[auth\] \[firebase\] hello$/);
+  });
+
+  test("follows the main logger's level, even when it changes later", () => {
+    const logger = build();
+    const child = logger.extend('auth', 'magenta').extend('firebase', 'cyan');
+
+    logger.level = 'silent';
+    child.error('hidden');
+    expect(lines).toEqual([]);
+
+    logger.level = 'debug';
+    child.debug('shown');
+    expect(lines).toHaveLength(1);
+  });
+
+  test('is a field of its own in JSON, beside the context', () => {
+    const logger = build({ format: 'json', context: () => ({ requestId: 'r1' }) });
+    logger.extend('auth', 'magenta').extend('firebase', 'cyan').info('hello');
+    logger.info('parent');
+    expect(json()[0]).toMatchObject({
+      message: 'hello',
+      scope: 'auth:firebase',
+      requestId: 'r1',
+    });
+    expect(json()[1]).not.toHaveProperty('scope');
+  });
+});

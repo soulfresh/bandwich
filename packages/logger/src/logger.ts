@@ -1,4 +1,4 @@
-import { blue, gray, red, StyledText, yellow } from './colors.js';
+import { blue, colorsByName, gray, red, StyledText, yellow, type ColorName } from './colors.js';
 import { sanitize, type LoggedError } from './sanitize.js';
 import { safeString } from './text.js';
 
@@ -26,17 +26,38 @@ export interface LoggerOptions {
   inspect?: (value: object) => string;
 }
 
-export interface Logger {
-  /** The least severe level that is logged. Can be changed at any time. */
-  level: LogLevel;
+export interface ChildLogger {
   debug(...values: unknown[]): void;
   info(...values: unknown[]): void;
   warn(...values: unknown[]): void;
   error(...values: unknown[]): void;
+  /**
+   * A logger whose lines start with `[prefix]`, for telling parts of an app
+   * apart. It has no level of its own: it follows the main logger's.
+   */
+  extend(prefix: string, color: ColorName): ChildLogger;
+}
+
+export interface Logger extends ChildLogger {
+  /**
+   * The least severe level that is logged, by this logger and every logger
+   * extended from it. Can be changed at any time.
+   */
+  level: LogLevel;
+}
+
+interface Prefix {
+  text: string;
+  color: ColorName;
 }
 
 type Method = Exclude<LogLevel, 'silent'>;
-type Write = (method: Method, values: unknown[], context: Record<string, unknown>) => void;
+type Write = (
+  method: Method,
+  prefixes: Prefix[],
+  values: unknown[],
+  context: Record<string, unknown>,
+) => void;
 
 const LEVEL_COLOR = { debug: gray, info: blue, warn: yellow, error: red } as const;
 
@@ -47,29 +68,31 @@ export function createLogger({ level, format, colors, context, inspect }: Logger
   const write = format === 'json' ? writeJson : createPrettyWriter(colors, inspect);
 
   const log =
-    (method: Method) =>
+    (method: Method, prefixes: Prefix[]) =>
     (...values: unknown[]) => {
       if (LEVELS.indexOf(method) > LEVELS.indexOf(logger.level)) return;
       try {
-        write(method, values, sanitize(context?.() ?? {}) as Record<string, unknown>);
+        write(method, prefixes, values, sanitize(context?.() ?? {}) as Record<string, unknown>);
       } catch (error) {
         // Logging must never break the code that logs.
         console.error('Could not write a log line:', safeString(error));
       }
     };
 
-  const logger: Logger = {
-    level,
-    debug: log('debug'),
-    info: log('info'),
-    warn: log('warn'),
-    error: log('error'),
-  };
+  const withPrefixes = (prefixes: Prefix[]): ChildLogger => ({
+    debug: log('debug', prefixes),
+    info: log('info', prefixes),
+    warn: log('warn', prefixes),
+    error: log('error', prefixes),
+    extend: (text, color) => withPrefixes([...prefixes, { text, color }]),
+  });
+
+  const logger: Logger = { level, ...withPrefixes([]) };
   return logger;
 }
 
 /** One line of JSON for Cloud Logging. */
-const writeJson: Write = (method, values, context) => {
+const writeJson: Write = (method, prefixes, values, context) => {
   const errors: LoggedError[] = [];
   const message = values
     .map((value) => {
@@ -89,6 +112,7 @@ const writeJson: Write = (method, values, context) => {
       message,
       time: new Date().toISOString(),
       ...context,
+      ...(prefixes.length > 0 && { scope: prefixes.map(({ text }) => text).join(':') }),
       ...(error && { error }),
       ...(otherErrors.length > 0 && { errors: otherErrors }),
     }),
@@ -105,12 +129,14 @@ function createPrettyWriter(colors: boolean, inspect?: (value: object) => string
     return inspect ? inspect(safe) : safe;
   };
 
-  return (method, values, context) => {
+  return (method, prefixes, values, context) => {
     const details = Object.entries(context).map(([key, value]) => `${key}=${safeString(value)}`);
     const suffix = details.length > 0 ? [gray(details.join(' '))] : [];
     const time = gray(new Date().toTimeString().slice(0, 8));
     const label = LEVEL_COLOR[method].bold(method.toUpperCase());
-    console[method](...toConsoleArguments([time, label, ...values, ...suffix].map(render)));
+    const tags = prefixes.map(({ text, color }) => colorsByName[color](`[${text}]`));
+    const parts = [time, label, ...tags, ...values, ...suffix];
+    console[method](...toConsoleArguments(parts.map(render)));
   };
 }
 

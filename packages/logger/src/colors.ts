@@ -10,7 +10,7 @@ const CODES = {
   gray: 90,
 } as const;
 
-type ColorName = keyof typeof CODES;
+export type ColorName = keyof typeof CODES;
 
 /**
  * Text waiting to be coloured. The logger decides whether to add the colour,
@@ -59,3 +59,5 @@ export const blue = color('blue');
 export const magenta = color('magenta');
 export const cyan = color('cyan');
 export const gray = color('gray');
+
+export const colorsByName = { red, green, yellow, blue, magenta, cyan, gray } as const;
