@@ -44,6 +44,23 @@ export async function getIdToken(): Promise<string | null> {
   return (await getFirebaseAuth().currentUser?.getIdToken()) ?? null;
 }
 
+/**
+ * Everything Firebase says about the signed-in user, for debugging: the user
+ * and the claims our API reads from the ID token. The tokens are left out, as
+ * anyone holding one can act as the user.
+ */
+export async function getFirebaseSession() {
+  const user = getFirebaseAuth().currentUser;
+  if (!user) return null;
+
+  const details = user.toJSON() as Record<string, unknown>;
+  delete details.stsTokenManager;
+  delete details.apiKey;
+
+  const { claims, signInProvider, expirationTime } = await user.getIdTokenResult();
+  return { user: details, claims, signInProvider, expirationTime };
+}
+
 export async function signOut(): Promise<void> {
   await firebaseSignOut(getFirebaseAuth());
 }

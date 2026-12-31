@@ -9,7 +9,7 @@ const inspect = (value: object) =>
   JSON.stringify(value, (_key, field: unknown) => (field === undefined ? '[undefined]' : field), 2);
 
 /**
- * The app's logger. It logs everything in every build, and anyone can open a
+ * The app's main logger. Its `level` controls the loggers below too. It logs everything in every build, and anyone can open a
  * browser console, so never log credentials or a band's private content.
  */
 export const logger = createLogger({
@@ -21,3 +21,9 @@ export const logger = createLogger({
   // Android log text. A browser console shows objects that can be expanded.
   inspect: Platform.OS === 'web' ? undefined : inspect,
 });
+
+// One per part of the app, each in its own colour. Red, yellow, blue and gray
+// already mark the levels.
+export const authLogger = logger.extend('auth', 'magenta');
+// Not `api`, which `./bw dev all` puts on the API server's own lines.
+export const apiClientLogger = logger.extend('api-client', 'cyan');

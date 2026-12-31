@@ -1,6 +1,6 @@
 import { SignIn } from '@bandwich/ui';
-import { isSignInSupported } from '@/auth';
-import { useSession } from '@/auth/session';
+import { isSignInSupported } from '@/services/auth';
+import { useSession } from '@/services/auth/session';
 
 export default function SignInScreen() {
   const { session, signIn } = useSession();

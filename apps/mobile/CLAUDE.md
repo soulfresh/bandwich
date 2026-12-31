@@ -32,9 +32,10 @@ imports from `dist`, then runs `expo start` with any arguments you add
   one-line re-exports: `export { default } from '@/screens/<name>';`
 - Screens, hooks, utils, and colocated `*.test.tsx` files live in `src/`.
   Never place a test file in `app/`.
+- App-wide services live in `src/services/<name>/`: `auth` and `logging`.
 - `@/*` resolves to `src/*` in this app only.
 - Shared components come from `@bandwich/ui`; API calls go through
-  `@bandwich/api-client`; Firebase is only touched via `src/auth/`.
+  `@bandwich/api-client`; Firebase is only touched via `src/services/auth/`.
 
 ## Native code
 
