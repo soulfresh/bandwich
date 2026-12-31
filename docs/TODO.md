@@ -592,7 +592,7 @@ instance and Cloud Run service; production repeats the same setup.
   - Decide before the first app store release: how to require a minimum app
     version, and whether CI should check a committed `openapi.json` so that
     contract changes show up in review.
-- **API logging with levels** (planned 2026-12-30, not started). One shared
+- **API logging with levels** (planned 2026-12-30, built 2026-12-31). One shared
   logger, `packages/logger`, for the API and the mobile app: levels, coloured
   output with objects anywhere in the message, JSON for Cloud Logging, request
   IDs, and tests that print no logs unless asked to. The design, the reasons for
@@ -611,7 +611,7 @@ instance and Cloud Run service; production repeats the same setup.
     content; names and emails are fine.
   - [x] Human: a Firebase failure that is not the token's fault is a 503, not a
     401 (2026-12-30).
-  - [ ] AI (delegated 2026-12-30, including the changes to `middleware/auth.ts`
+  - [x] AI (delegated 2026-12-30, including the changes to `middleware/auth.ts`
     and the log lines in `apps/api/src/db/`): build it.
   - [ ] Check how ANSI colours look in Safari and Firefox consoles.
   - [ ] Before the first deploy: check how long Cloud Logging keeps logs, and
