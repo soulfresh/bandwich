@@ -1,4 +1,6 @@
 import { Pool } from 'pg';
+import { logger } from '../logger.js';
+import { requestContext } from '../request-context.js';
 
 const getEnvNumber = (key: string, fallback: number) => {
   const max = Number(process.env[key]);
@@ -15,10 +17,11 @@ export const initDBConnection = () => {
 
   // Emitted when an idle connection drops, such as during a database restart.
   // Without a listener it would crash the process. The pool has already
-  // discarded the client, so logging is enough. Log only the message: pg-pool
-  // attaches the whole client to the error.
+  // discarded the client, so logging is enough. The connection is idle, so it
+  // belongs to no request, but the event can carry the details of the request
+  // that opened it.
   pool.on('error', (error) => {
-    console.error(`Idle database connection failed: ${error.message}`);
+    requestContext.run(undefined, () => logger.error('Idle database connection failed', error));
   });
 
   return pool;

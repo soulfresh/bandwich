@@ -1,4 +1,6 @@
+import { AsyncLocalStorage } from 'node:async_hooks';
 import type { Pool, PoolClient } from 'pg';
+import { logger } from '../logger.js';
 
 /**
  * Thrown when COMMIT reports ROLLBACK: a statement inside the callback failed,
@@ -32,9 +34,11 @@ export async function withTransaction<T>(
 ): Promise<T> {
   const client = await pool.connect();
 
-  const onError = (error: Error) => {
-    console.error(`Client error while checked out of pool: ${error.message}`);
-  };
+  // Bound to this request: the event can otherwise carry the details of the
+  // request that opened the connection.
+  const onError = AsyncLocalStorage.bind((error: Error) => {
+    logger.error('Client error while checked out of pool', error);
+  });
 
   // Listen to errors on the client while it's checked out. This ensures we
   // know about connection errors that happen while the client is in use and

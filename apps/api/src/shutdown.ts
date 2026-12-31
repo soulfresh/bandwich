@@ -1,4 +1,5 @@
 import type { Pool } from 'pg';
+import { logger } from './logger.js';
 
 type ShutdownOptions = {
   server: { close(callback: (error?: Error) => void): unknown };
@@ -29,12 +30,12 @@ export function createShutdown({
   return async (signal: NodeJS.Signals): Promise<void> => {
     if (started) return;
     started = true;
-    console.log(`${signal} received, shutting down`);
+    logger.info(`${signal} received, shutting down`);
 
     // unref() so that the timer alone does not keep the process alive. It is
     // never cleared, so it also covers anything still open after the pool ends.
     setTimeout(() => {
-      console.error(`Shutdown did not finish within ${deadlineMs}ms, forcing exit`);
+      logger.error(`Shutdown did not finish within ${deadlineMs}ms, forcing exit`);
       exit(1);
     }, deadlineMs).unref();
 
@@ -43,14 +44,14 @@ export function createShutdown({
         server.close((error) => (error ? reject(error) : resolve()));
       });
     } catch (error) {
-      console.error('Failed to close the HTTP server', error);
+      logger.error('Failed to close the HTTP server', error);
       process.exitCode = 1;
     }
 
     try {
       await pool.end();
     } catch (error) {
-      console.error('Failed to end the database pool', error);
+      logger.error('Failed to end the database pool', error);
       process.exitCode = 1;
     }
   };

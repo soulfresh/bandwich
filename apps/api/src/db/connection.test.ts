@@ -1,4 +1,7 @@
 import type { PoolClient } from 'pg';
+import { logger } from '../logger.js';
+import { requestContext } from '../request-context.js';
+import { withLogs } from '../testing/logs.js';
 import { initDBConnection } from './connection.js';
 
 // Replaces the whole env object because replaceProperty throws on a key that is
@@ -30,18 +33,34 @@ describe('initDBConnection', () => {
   });
 
   describe('idle connection errors', () => {
-    test('logs only the message, not the client pg-pool attaches to the error', () => {
+    test('logs the error without the client pg-pool attaches to it', async () => {
       const logged = jest.spyOn(console, 'error').mockImplementation(() => {});
       const pool = initDBConnection();
       const client = { connectionParameters: { host: 'db.internal' } } as unknown as PoolClient;
       const error = Object.assign(new Error('Connection terminated unexpectedly'), { client });
 
       // With no listener, emit() would throw the error, as it would in production.
-      expect(() => pool.emit('error', error, client)).not.toThrow();
+      await withLogs(() => {
+        expect(() => pool.emit('error', error, client)).not.toThrow();
+      });
 
-      expect(logged.mock.calls).toEqual([
-        ['Idle database connection failed: Connection terminated unexpectedly'],
-      ]);
+      const line = logged.mock.calls[0]?.join(' ');
+      expect(line).toMatch(/Idle database connection failed.*Connection terminated unexpectedly/s);
+      expect(line).not.toContain('db.internal');
+    });
+
+    test('logs no request details, because the connection may have been opened by another request', () => {
+      const pool = initDBConnection();
+      let details: unknown = 'not logged';
+      jest.spyOn(logger, 'error').mockImplementation(() => {
+        details = requestContext.getStore();
+      });
+
+      requestContext.run({ requestId: 'opener', method: 'GET', path: '/' }, () => {
+        pool.emit('error', new Error('Connection terminated unexpectedly'), {} as PoolClient);
+      });
+
+      expect(details).toBeUndefined();
     });
   });
 });

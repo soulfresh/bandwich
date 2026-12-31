@@ -1,4 +1,6 @@
 import type { Pool } from 'pg';
+import { logger } from '../logger.js';
+import { requestContext } from '../request-context.js';
 import { fakePool, type FakeReply } from '../testing/fake-pool.js';
 import { TransactionAbortedError, withTransaction } from './transaction.js';
 
@@ -74,21 +76,38 @@ describe('withTransaction', () => {
   });
 
   test('survives a connection error while the client is checked out', async () => {
-    const logged = jest.spyOn(console, 'error').mockImplementation(() => {});
+    const logged = jest.spyOn(logger, 'error').mockImplementation(() => {});
     const { pool, client } = fakePool();
+    const failure = new Error('Connection terminated unexpectedly');
 
     const result = await withTransaction(pool, async () => {
       // With no listener, emit() throws. In production pg emits this from a
       // socket event, where nothing can catch it and the process crashes.
-      client.emit('error', new Error('Connection terminated unexpectedly'));
+      client.emit('error', failure);
       return 'still running';
     });
 
     // Resolving proves emit() did not throw: a throw would reject instead.
     expect(result).toBe('still running');
-    expect(logged.mock.calls).toEqual([
-      ['Client error while checked out of pool: Connection terminated unexpectedly'],
-    ]);
+    expect(logged.mock.calls).toEqual([['Client error while checked out of pool', failure]]);
+  });
+
+  test('logs a connection error with the details of the request using the client', async () => {
+    let requestId: string | undefined;
+    jest.spyOn(logger, 'error').mockImplementation(() => {
+      requestId = requestContext.getStore()?.requestId;
+    });
+    const { pool, client } = fakePool();
+    const details = (id: string) => ({ requestId: id, method: 'GET', path: '/' });
+
+    await requestContext.run(details('user'), () =>
+      withTransaction(pool, async () => {
+        // A pooled connection's events run as the request that opened it.
+        requestContext.run(details('opener'), () => client.emit('error', new Error('lost')));
+      }),
+    );
+
+    expect(requestId).toBe('user');
   });
 
   // Clients are reused, so a listener left behind would pile up on each checkout.
