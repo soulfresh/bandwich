@@ -3,7 +3,8 @@ import { blue, red } from './colors.js';
 import { createLogger, isLogLevel, type LoggerOptions } from './logger.js';
 
 const methods = ['debug', 'info', 'log', 'warn', 'error'] as const;
-type Line = { method: (typeof methods)[number]; text: string };
+/** What the console was given, and how Node would print it. */
+type Line = { method: (typeof methods)[number]; args: unknown[]; text: string };
 
 let lines: Line[];
 
@@ -11,7 +12,7 @@ beforeEach(() => {
   lines = [];
   for (const method of methods) {
     jest.spyOn(console, method).mockImplementation((...args: unknown[]) => {
-      lines.push({ method, text: format(...args) });
+      lines.push({ method, args, text: format(...args) });
     });
   }
 });
@@ -104,11 +105,8 @@ describe('pretty output', () => {
   });
 
   test('uses inspect for objects when it is given', () => {
-    const deep = { a: { b: { c: { d: 'bottom' } } } };
-    build().info(deep);
-    build({ inspect: (value) => inspect(value, { depth: null }) }).info(deep);
-    expect(lines[0]?.text).not.toContain('bottom');
-    expect(lines[1]?.text).toContain('bottom');
+    build({ inspect: (value) => `<${Object.keys(value).join()}>` }).info('found', { id: 7 });
+    expect(lines[0]?.text).toMatch(/INFO found <id>$/);
   });
 
   test('does not treat a percent sign in a message as a format code', () => {
@@ -119,6 +117,53 @@ describe('pretty output', () => {
   test('ends with the context', () => {
     build({ context: () => ({ requestId: 'r1' }) }).info('hello');
     expect(lines[0]?.text).toMatch(/INFO hello requestId=r1$/);
+  });
+});
+
+// Consoles disagree about format codes, so these check exactly what they are given.
+describe('what the console is given', () => {
+  const time = expect.stringMatching(/^\d\d:\d\d:\d\d INFO /);
+  const afterLabel = (index = 0) => {
+    expect(lines[index]?.args[0]).toEqual(time);
+    return String(lines[index]?.args[0]).slice('00:00:00 INFO '.length);
+  };
+
+  test('is one string when inspect is given', () => {
+    const compact = (value: object) => inspect(value, { breakLength: Infinity });
+    build({ inspect: compact }).info('100%d %%', { id: 7 }, 8, undefined, 'after');
+    expect(lines[0]?.args).toHaveLength(1);
+    expect(afterLabel()).toBe('100%d %% { id: 7 } 8 undefined after');
+  });
+
+  test('is one unchanged string when there are no objects', () => {
+    build({ context: () => ({ requestId: 'r1' }) }).info('100%d %%', 7, null, undefined);
+    expect(lines[0]?.args).toHaveLength(1);
+    expect(afterLabel()).toBe('100%d %% 7 null undefined requestId=r1');
+  });
+
+  test('is one string for an error', () => {
+    build().info('Failed:', new Error('100%d'));
+    expect(lines[0]?.args).toHaveLength(1);
+    expect(afterLabel()).toMatch(/^Failed: Error: 100%d\n\s+at /);
+  });
+
+  test('is a format string and the objects otherwise, so they can be expanded', () => {
+    build().info('100%d', { id: 7 }, 8, [9], '%% done');
+    expect(lines[0]?.args.slice(1)).toEqual([{ id: 7 }, [9]]);
+    expect(afterLabel()).toBe('100%%d %o 8 %o %%%% done');
+  });
+
+  test('has the colours on both sides of an object in the format string', () => {
+    const logger = build({ colors: true, context: () => ({ requestId: 'r1' }) });
+    logger.info(red('50%'), { id: 7 }, blue('after'));
+    const level = `${ESC}[34m${ESC}[1mINFO${ESC}[22m${ESC}[39m`;
+    const context = `${ESC}[90mrequestId=r1${ESC}[39m`;
+    expect(lines[0]?.args).toEqual([
+      expect.stringContaining(
+        `${level} ${ESC}[31m50%%${ESC}[39m %o ${ESC}[34mafter${ESC}[39m ${context}`,
+      ),
+      { id: 7 },
+    ]);
   });
 });
 

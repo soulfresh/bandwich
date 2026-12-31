@@ -17,7 +17,11 @@ export interface LoggerOptions {
   colors: boolean;
   /** Fields to add to every line, read each time a line is logged. */
   context?: () => Record<string, unknown> | undefined;
-  /** Turns an object into text for pretty output. Without it, the console does. */
+  /**
+   * Turns an object into text, so that a pretty line reaches the console as one
+   * string. Give it for terminals and system logs. Leave it out for a browser,
+   * where the console keeps objects expandable.
+   */
   inspect?: (value: object) => string;
 }
 
@@ -85,23 +89,36 @@ const writeJson: Write = (method, values, context) => {
   );
 };
 
-/** A readable line for terminals and browser consoles. */
+/** A readable line for terminals, system logs and browser consoles. */
 function createPrettyWriter(colors: boolean, inspect?: (value: object) => string): Write {
-  const render = (value: unknown) => {
+  const render = (value: unknown): string | object => {
     if (value instanceof StyledText) return colors ? value.toAnsi() : value.text;
     if (value instanceof Error) return renderError(sanitize(value) as LoggedError);
     const safe = sanitize(value);
-    return inspect && typeof safe === 'object' && safe !== null ? inspect(safe) : safe;
+    if (typeof safe !== 'object' || safe === null) return String(safe);
+    return inspect ? inspect(safe) : safe;
   };
 
   return (method, values, context) => {
     const details = Object.entries(context).map(([key, value]) => `${key}=${String(value)}`);
-    const suffix = details.length > 0 ? [render(gray(details.join(' ')))] : [];
-    const time = new Date().toTimeString().slice(0, 8);
+    const suffix = details.length > 0 ? [gray(details.join(' '))] : [];
+    const time = gray(new Date().toTimeString().slice(0, 8));
     const label = LEVEL_COLOR[method].bold(method.toUpperCase());
-    // `%s` stops the console from reading codes such as %d in a logged string.
-    console[method]('%s', render(gray(time)), render(label), ...values.map(render), ...suffix);
+    console[method](...toConsoleArguments([time, label, ...values, ...suffix].map(render)));
   };
+}
+
+/**
+ * One string, which every console prints as it is. With objects, a format
+ * string that marks their places: browsers read colour codes only in there.
+ */
+function toConsoleArguments(parts: (string | object)[]): unknown[] {
+  const objects = parts.filter((part) => typeof part === 'object');
+  if (objects.length === 0) return [parts.join(' ')];
+  const format = parts.map((part) =>
+    typeof part === 'string' ? part.replaceAll('%', '%%') : '%o',
+  );
+  return [format.join(' '), ...objects];
 }
 
 const isLoggedError = (value: unknown): value is LoggedError =>
