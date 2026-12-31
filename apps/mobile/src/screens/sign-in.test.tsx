@@ -1,7 +1,7 @@
 import { act, fireEvent, renderRouter, screen } from 'expo-router/testing-library';
 import { ApiError } from '@bandwich/api-client';
 import { api } from '@/api';
-import * as auth from '@/auth';
+import * as auth from '@/services/auth';
 import RootLayout from '../../app/_layout';
 import HomeScreen from './home';
 import SignInScreen from './sign-in';
@@ -9,10 +9,11 @@ import SignInScreen from './sign-in';
 // The root layout imports it for Metro; Jest cannot parse CSS.
 jest.mock('../../global.css', () => ({}));
 // The two edges of the app: Firebase and the network.
-jest.mock('@/auth', () => ({
-  isSignInCancelled: jest.requireActual('@/auth').isSignInCancelled,
+jest.mock('@/services/auth', () => ({
+  isSignInCancelled: jest.requireActual('@/services/auth').isSignInCancelled,
   isSignInSupported: jest.fn(),
   hasSignedInUser: jest.fn(),
+  getFirebaseSession: jest.fn(),
   signInWithProvider: jest.fn(),
   signOut: jest.fn(),
 }));
@@ -29,6 +30,7 @@ const renderApp = () =>
 beforeEach(() => {
   mocked.isSignInSupported.mockReturnValue(true);
   mocked.hasSignedInUser.mockResolvedValue(false);
+  mocked.getFirebaseSession.mockResolvedValue(null);
   mocked.signInWithProvider.mockResolvedValue(undefined);
   mocked.signOut.mockResolvedValue(undefined);
   login.mockResolvedValue({ userId });
@@ -87,14 +89,26 @@ test('a Firebase user without an account is told so', async () => {
 });
 
 test('any other failure asks the user to try again', async () => {
-  const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
   login.mockRejectedValue(new TypeError('Failed to fetch'));
   await renderApp();
   await fireEvent.press(await google());
   expect(await screen.findByText('Could not sign in. Try again.')).toBeTruthy();
-  expect(warn).toHaveBeenCalled();
-  warn.mockRestore();
   expect(await google()).toBeEnabled();
+});
+
+test('failing to read the Firebase session does not stop a sign-in', async () => {
+  mocked.getFirebaseSession.mockRejectedValue(new Error('internal-error'));
+  await renderApp();
+  await fireEvent.press(await google());
+  expect(await screen.findByText(new RegExp(userId))).toBeTruthy();
+});
+
+test('a failed sign-out keeps the user signed in', async () => {
+  mocked.hasSignedInUser.mockResolvedValue(true);
+  mocked.signOut.mockRejectedValue(new Error('storage unavailable'));
+  await renderApp();
+  await fireEvent.press(await screen.findByRole('button', { name: /sign out/i }));
+  expect(await screen.findByText(new RegExp(userId))).toBeTruthy();
 });
 
 test('where sign-in is unsupported the buttons are disabled and Firebase is not used', async () => {

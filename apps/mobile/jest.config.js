@@ -7,6 +7,7 @@ module.exports = {
     'node_modules/(?!(.pnpm|(jest-)?react-native[^/]*|@react-native(-community)?|expo[^/]*|@expo(nent)?/.*|@expo-google-fonts/.*|react-navigation|standard-navigation|@react-navigation/.*|nativewind|react-native-css-interop|@rn-primitives/.*|@bandwich/.*)/)',
   ],
   clearMocks: true,
+  setupFiles: ['<rootDir>/jest.setup.js'],
   // React Native modules are compiled on first render, inside the first test.
   // On CI, with no Jest cache, that alone can exceed the default 5 seconds.
   // Local runs keep the default so that slow tests stand out.

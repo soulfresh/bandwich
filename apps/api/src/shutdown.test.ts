@@ -22,8 +22,6 @@ const setup = () => {
 describe('createShutdown', () => {
   beforeEach(() => {
     jest.useFakeTimers();
-    jest.spyOn(console, 'log').mockImplementation(() => {});
-    jest.spyOn(console, 'error').mockImplementation(() => {});
   });
 
   afterEach(() => {

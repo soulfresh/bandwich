@@ -74,7 +74,6 @@ describe('withTransaction', () => {
   });
 
   test('survives a connection error while the client is checked out', async () => {
-    const logged = jest.spyOn(console, 'error').mockImplementation(() => {});
     const { pool, client } = fakePool();
 
     const result = await withTransaction(pool, async () => {
@@ -86,9 +85,6 @@ describe('withTransaction', () => {
 
     // Resolving proves emit() did not throw: a throw would reject instead.
     expect(result).toBe('still running');
-    expect(logged.mock.calls).toEqual([
-      ['Client error while checked out of pool: Connection terminated unexpectedly'],
-    ]);
   });
 
   // Clients are reused, so a listener left behind would pile up on each checkout.

@@ -81,7 +81,7 @@ export function registerDev(program: Command, repoRoot: string): void {
   dev
     .command('api')
     .description(
-      'start postgres and the auth emulator, apply migrations, regenerate types and queries, then run the API, client and db watchers',
+      'start postgres and the auth emulator, apply migrations, regenerate types and queries, then run the API and the watchers for its packages',
     )
     .action(() => runSteps(buildDevInvocations('api'), repoRoot));
 
@@ -141,7 +141,7 @@ Examples:
   ./bw dev all          everything; press w, i or a to open the app
   ./bw dev all --web    open the web app
 
-Lines from the API and its watchers start with [api], [client] or [db]. Quitting Expo (Ctrl-C) stops the API too.
+Lines from the API and its watchers start with [api], [client], [logger] or [db]. Quitting Expo (Ctrl-C) stops the API too.
 PostgreSQL and the Auth emulator keep running.`,
     )
     .action(async (args: string[]) => {

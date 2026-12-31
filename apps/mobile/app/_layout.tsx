@@ -1,7 +1,7 @@
 import '../global.css';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { SessionProvider, useSession } from '@/auth/session';
+import { SessionProvider, useSession } from '@/services/auth/session';
 
 function RootStack() {
   const { session } = useSession();

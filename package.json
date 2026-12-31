@@ -7,7 +7,7 @@
   },
   "scripts": {
     "dev:mobile": "turbo run build --filter=@bandwich/mobile^... --output-logs=errors-only && pnpm --filter @bandwich/mobile dev",
-    "dev:api": "turbo run build --filter=@bandwich/api^... --output-logs=errors-only && concurrently -k -n client,db,api -c blue,magenta,green \"pnpm --filter @bandwich/api-client dev\" \"pnpm --filter @bandwich/db dev\" \"pnpm --filter @bandwich/api dev\"",
+    "dev:api": "turbo run build --filter=@bandwich/api^... --output-logs=errors-only && concurrently -k -n client,logger,db,api -c blue,cyan,magenta,green \"pnpm --filter @bandwich/api-client dev\" \"pnpm --filter @bandwich/logger dev\" \"pnpm --filter @bandwich/db dev\" \"pnpm --filter @bandwich/api dev\"",
     "dev:storybook": "pnpm --filter @bandwich/ui storybook",
     "test:db": "pnpm --filter @bandwich/db test:db",
     "build": "turbo run build",

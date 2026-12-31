@@ -1,6 +1,6 @@
 import { View } from 'react-native';
 import { Button, Text } from '@bandwich/ui';
-import { useSession } from '@/auth/session';
+import { useSession } from '@/services/auth/session';
 
 /** Placeholder until there is something to show a signed-in user. */
 export default function HomeScreen() {

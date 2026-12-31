@@ -15,6 +15,7 @@
   "dependencies": {
     "@bandwich/api-client": "workspace:*",
     "@bandwich/db": "workspace:*",
+    "@bandwich/logger": "workspace:*",
     "@bandwich/types": "workspace:*",
     "@hono/node-server": "^2.1.11",
     "@hono/swagger-ui": "^0.6.4",

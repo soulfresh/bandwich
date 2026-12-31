@@ -42,13 +42,11 @@ function buildApp({ withUser = true } = {}) {
 
 describe('createPrivateTransactionMiddleware', () => {
   it('should throw an error if the `requireUser` middleware has not run yet', async () => {
-    const consoleError = jest.spyOn(console, 'error').mockImplementation(() => {});
     const { app, handled } = buildApp({ withUser: false });
     // Rejected even though this route never opens a transaction.
     const res = await app.request('/no-query');
     expect(res.status).toBe(500);
     expect(handled).not.toHaveBeenCalled();
-    consoleError.mockRestore();
   });
 
   it('should set a transaction function on the request context that will set the transaction context variables required for database RLS.', async () => {
