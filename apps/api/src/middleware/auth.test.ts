@@ -4,6 +4,7 @@ import { Hono } from 'hono';
 import { authHeaders, VALID_TOKEN } from '../testing/auth.js';
 import { createAuthMiddleware, type AuthEnv } from './auth.js';
 import { onError } from '../errors.js';
+import { logger } from '../logger.js';
 
 jest.mock('../firebase.js');
 
@@ -74,24 +75,34 @@ describe('createAuthMiddleware', () => {
   });
 
   it('returns a 401 if the auth token verification fails.', async () => {
-    const consoleLog = jest.spyOn(console, 'log').mockImplementation(() => {});
-
     const res = await buildApp().request('/', { headers: authHeaders('not-a-token') });
 
     expect(res.status).toBe(401);
     expect(await res.json()).toEqual(errorWithCode('invalid_or_expired_token'));
     expect(verifyIdToken).toHaveBeenCalledWith('not-a-token');
-    consoleLog.mockRestore();
   });
 
   it('returns a 401 if the auth token verification does not return a uid.', async () => {
-    const consoleLog = jest.spyOn(console, 'log').mockImplementation(() => {});
     jest.mocked(verifyIdToken).mockResolvedValueOnce(authTokenFactory.build({ uid: '' }));
 
     const res = await buildApp().request('/', { headers: authHeaders() });
 
     expect(res.status).toBe(401);
     expect(await res.json()).toEqual(errorWithCode('invalid_or_expired_token'));
-    consoleLog.mockRestore();
+  });
+
+  it('returns a 503 and logs the cause if the token could not be checked.', async () => {
+    const logged = jest.spyOn(logger, 'error').mockImplementation(() => {});
+    const cause = new Error('Error fetching public keys');
+    jest.mocked(verifyIdToken).mockRejectedValueOnce(cause);
+
+    const res = await buildApp().request('/', { headers: authHeaders() });
+
+    expect(res.status).toBe(503);
+    const body = await res.json();
+    expect(body).toEqual(errorWithCode('auth_unavailable'));
+    expect(JSON.stringify(body)).not.toContain(cause.message);
+    expect(logged).toHaveBeenCalledWith('Request failed', expect.objectContaining({ cause }));
+    logged.mockRestore();
   });
 });

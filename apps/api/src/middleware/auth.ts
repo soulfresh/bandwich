@@ -2,6 +2,8 @@ import { defineMiddleware } from 'hono/handler';
 import type { Pool, PoolClient } from 'pg';
 import { verifyIdToken } from '../firebase.js';
 import { ApiHttpError } from '../errors.js';
+import { isInvalidTokenError } from '../firebase-errors.js';
+import { logger } from '../logger.js';
 
 export type Queryable = Pool | PoolClient;
 
@@ -13,10 +15,14 @@ export interface AuthEnv {
   };
 }
 
+const invalidToken = () =>
+  new ApiHttpError(401, 'invalid_or_expired_token', 'Invalid or expired token.');
+
 /**
  * Create a middleware that will verify the Firebase auth token and set the
  * authenticated user's identity on context so it's always available to logged in
- * routes.
+ * routes. Responds with a 401 if the token is at fault, and a 503 if it could
+ * not be checked.
  */
 export const createAuthMiddleware = () => {
   return defineMiddleware<AuthEnv>(async (c, next) => {
@@ -32,18 +38,27 @@ export const createAuthMiddleware = () => {
       throw new ApiHttpError(401, 'bearer_token_missing', 'Missing Bearer token.');
     }
 
+    let user: Identity;
     try {
-      const user = await verifyIdToken(token);
-
-      if (!user?.uid) {
-        throw new ApiHttpError(401, 'invalid_token', 'Invalid or expired token.');
+      user = await verifyIdToken(token);
+    } catch (error) {
+      if (!isInvalidTokenError(error)) {
+        // `onError` logs the cause.
+        throw new ApiHttpError(503, 'auth_unavailable', 'Sign-in is temporarily unavailable.', {
+          cause: error,
+        });
       }
-
-      c.set('identity', user);
-    } catch (e) {
-      console.log(`Token verification failed: ${(e as { message?: string }).message || e}`);
-      throw new ApiHttpError(401, 'invalid_or_expired_token', 'Invalid or expired token.');
+      const { code, message } = error as { code: string; message: string };
+      logger.info('Token rejected:', code, message);
+      throw invalidToken();
     }
+
+    if (!user?.uid) {
+      logger.info('Token rejected: it has no uid');
+      throw invalidToken();
+    }
+
+    c.set('identity', user);
 
     await next();
   });

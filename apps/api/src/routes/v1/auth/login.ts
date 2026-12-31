@@ -32,6 +32,10 @@ const route = createRoute({
       description: 'Internal server error',
       content: { 'application/json': { schema: ErrorEnvelopeSchema } },
     },
+    503: {
+      description: 'The token could not be checked; try again later',
+      content: { 'application/json': { schema: ErrorEnvelopeSchema } },
+    },
   },
 });
 

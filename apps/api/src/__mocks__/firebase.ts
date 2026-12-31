@@ -14,6 +14,8 @@ import { VALID_TOKEN } from '../testing/auth.js';
  * Test-only: excluded from the build by tsconfig.build.json.
  */
 export const verifyIdToken = jest.fn(async (idToken: string): Promise<AuthToken> => {
-  if (idToken !== VALID_TOKEN) throw new Error('invalid token');
+  if (idToken !== VALID_TOKEN) {
+    throw Object.assign(new Error('invalid token'), { code: 'auth/argument-error' });
+  }
   return authTokenFactory.build({ uid: 'auth-1' });
 });
