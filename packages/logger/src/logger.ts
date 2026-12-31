@@ -1,0 +1,122 @@
+import { blue, gray, red, StyledText, yellow } from './colors.js';
+import { sanitize, type LoggedError } from './sanitize.js';
+
+const LEVELS = ['silent', 'error', 'warn', 'info', 'debug'] as const;
+
+export type LogLevel = (typeof LEVELS)[number];
+export type LogFormat = 'pretty' | 'json';
+
+export function isLogLevel(value: unknown): value is LogLevel {
+  return LEVELS.includes(value as LogLevel);
+}
+
+export interface LoggerOptions {
+  level: LogLevel;
+  format: LogFormat;
+  /** Whether pretty output is coloured. JSON never is. */
+  colors: boolean;
+  /** Fields to add to every line, read each time a line is logged. */
+  context?: () => Record<string, unknown> | undefined;
+  /** Turns an object into text for pretty output. Without it, the console does. */
+  inspect?: (value: object) => string;
+}
+
+export interface Logger {
+  /** The least severe level that is logged. Can be changed at any time. */
+  level: LogLevel;
+  debug(...values: unknown[]): void;
+  info(...values: unknown[]): void;
+  warn(...values: unknown[]): void;
+  error(...values: unknown[]): void;
+}
+
+type Method = Exclude<LogLevel, 'silent'>;
+type Write = (method: Method, values: unknown[], context: Record<string, unknown>) => void;
+
+const LEVEL_COLOR = { debug: gray, info: blue, warn: yellow, error: red } as const;
+
+/** Cloud Logging's names for our levels. */
+const SEVERITY = { debug: 'DEBUG', info: 'INFO', warn: 'WARNING', error: 'ERROR' } as const;
+
+export function createLogger({ level, format, colors, context, inspect }: LoggerOptions): Logger {
+  const write = format === 'json' ? writeJson : createPrettyWriter(colors, inspect);
+
+  const log =
+    (method: Method) =>
+    (...values: unknown[]) => {
+      if (LEVELS.indexOf(method) > LEVELS.indexOf(logger.level)) return;
+      try {
+        write(method, values, sanitize(context?.() ?? {}) as Record<string, unknown>);
+      } catch (error) {
+        // Logging must never break the code that logs.
+        console.error('Could not write a log line:', String(error));
+      }
+    };
+
+  const logger: Logger = {
+    level,
+    debug: log('debug'),
+    info: log('info'),
+    warn: log('warn'),
+    error: log('error'),
+  };
+  return logger;
+}
+
+/** One line of JSON for Cloud Logging. */
+const writeJson: Write = (method, values, context) => {
+  const error = values.find((value) => value instanceof Error);
+  const message = values
+    .map((value) => {
+      if (value instanceof Error) return value.message;
+      const safe = sanitize(value);
+      return typeof safe === 'object' && safe !== null ? JSON.stringify(safe) : String(safe);
+    })
+    .join(' ');
+
+  console.log(
+    JSON.stringify({
+      severity: SEVERITY[method],
+      message,
+      time: new Date().toISOString(),
+      ...context,
+      ...(error && { error: sanitize(error) }),
+    }),
+  );
+};
+
+/** A readable line for terminals and browser consoles. */
+function createPrettyWriter(colors: boolean, inspect?: (value: object) => string): Write {
+  const render = (value: unknown) => {
+    if (value instanceof StyledText) return colors ? value.toAnsi() : value.text;
+    if (value instanceof Error) return renderError(sanitize(value) as LoggedError);
+    const safe = sanitize(value);
+    return inspect && typeof safe === 'object' && safe !== null ? inspect(safe) : safe;
+  };
+
+  return (method, values, context) => {
+    const details = Object.entries(context).map(([key, value]) => `${key}=${String(value)}`);
+    const suffix = details.length > 0 ? [render(gray(details.join(' ')))] : [];
+    const time = new Date().toTimeString().slice(0, 8);
+    const label = LEVEL_COLOR[method].bold(method.toUpperCase());
+    // `%s` stops the console from reading codes such as %d in a logged string.
+    console[method]('%s', render(gray(time)), render(label), ...values.map(render), ...suffix);
+  };
+}
+
+const isLoggedError = (value: unknown): value is LoggedError =>
+  typeof value === 'object' && value !== null && 'message' in value && 'name' in value;
+
+/** The stack, then any other chosen fields, then the errors behind it. */
+function renderError({ name, message, stack, cause, errors, ...rest }: LoggedError): string {
+  // Safari and Hermes leave the message out of the stack.
+  const title = `${name}: ${message}`;
+  const lines = stack?.includes(message) ? [stack] : [title, ...(stack ? [stack] : [])];
+  if (Object.keys(rest).length > 0) lines.push(JSON.stringify(rest));
+
+  const nested = (label: string, value: unknown) =>
+    lines.push(`${label}: ${isLoggedError(value) ? renderError(value) : JSON.stringify(value)}`);
+  if (cause !== undefined) nested('Caused by', cause);
+  errors?.forEach((error) => nested('Contains', error));
+  return lines.join('\n');
+}
