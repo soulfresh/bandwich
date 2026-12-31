@@ -52,6 +52,7 @@ boundaries in `CLAUDE.md` take precedence over anything here.
 | `apps/api` | Hono 5 API on Node, deployed to Cloud Run |
 | `packages/ui` | Shared React Native components (React Native Reusables + NativeWind) and Storybook |
 | `packages/api-client` | Zod schemas and typed fetch client; the single API contract |
+| `packages/logger` | `createLogger` and colour helpers (`red`, `blue.bold`) for the API and the app. No dependencies and no Node-only imports, so Metro can bundle it |
 | `packages/cli` | The `./bw` project CLI (Commander); `./bw --help` lists the tasks |
 | `packages/db` | Database layer. Human-owned; see `CLAUDE.md` and its README. Exports query functions that wrap PgTyped output. `src/generated` is committed, rewritten by `./bw db migrate` and `./bw gen queries`, and checked for drift by `./bw test db`; never import or export it outside the package |
 | `packages/fixtures` | Fishery factories with Faker data (`newUserFactory`, `userFactory`) for tests, stories, and seeding. Builds plain objects only, no database access. Add it to `devDependencies` only; never import it from production code |
@@ -144,19 +145,43 @@ boundaries in `CLAUDE.md` take precedence over anything here.
   test beside it. Define it with `defineMiddleware<Env>()` from
   `hono/handler` (`createMiddleware` is deprecated in Hono 5) and export the
   `Env` type and any value types it sets, such as `AuthEnv` and `Identity`.
-- `createApp()` also wires CORS, the error handler, `/openapi.json`, and
+- `createApp()` also wires request IDs, the request log, CORS, the error handler, `/openapi.json`, and
   Swagger UI at `/docs`. `src/index.ts` only listens.
 - All non-2xx responses use the error envelope
   `{ error: { code, message } }`. Throw `ApiHttpError(status, code, message)`
   from handlers; validation failures become `bad_request` via `defaultHook`.
+  Elsewhere, send one with `errorResponse()`, which also gives its code to the
+  request log. A 5xx is logged by `onError`; pass the reason as `cause`.
 - The client throws `ApiError(status, code, message)` for non-2xx responses,
   schema-invalid responses, and envelope errors.
 - Hono 5 is ESM-only. The Jest preset transforms `hono` and `@hono/*`.
 - `pnpm dev:api` builds the API's workspace dependencies once, then runs
-  `tsc --watch` for the client and `packages/db` beside the API's `tsx watch`.
+  `tsc --watch` for the client, `packages/logger` and `packages/db` beside the API's `tsx watch`.
   Editing any of them restarts the server. Ctrl-C stops both.
 - Handlers call an agreed data-access interface and nothing else. If the
   interface does not exist, stop and ask; see `.claude/skills/db-boundary`.
+
+## Logging
+
+- Use `logger` from `src/logger.ts` in `apps/api` and `apps/mobile`, never
+  `console`: `logger.info(red('Not found:'), song.id, error)`. It takes any
+  values in any order. A colour helper inside a template string loses its
+  colour.
+- In lines that stay in the code, log chosen fields, not whole objects. Never
+  log credentials, tokens, signed URLs, request bodies or a band's content
+  (songs, charts, annotations, setlists, recordings); log an ID instead. Names
+  and emails are fine. The logger masks fields with secret names and reduces
+  errors to a few fields, listing the rest under `omitted`, but it cannot see
+  inside a sentence. The app logs everything in production, where anyone can
+  open the browser console.
+- In the API, every line logged during a request has its request ID, from the
+  `AsyncLocalStorage` in `src/request-context.ts`. Use that for logging only.
+  Bind listeners on objects shared between requests, such as pooled database
+  connections, or they carry another request's ID.
+- Tests are silent. Show logs with
+  `LOG_LEVEL=debug pnpm --filter @bandwich/api test <file>`, or part of an API
+  test with `withLogs()` from `src/testing/logs.ts`. Assert on a log line by
+  spying on `logger`.
 
 ## Environment and secrets
 
@@ -172,7 +197,8 @@ boundaries in `CLAUDE.md` take precedence over anything here.
   shell win over both files.
 - The repo root and `packages/ui` hold only optional overrides, so they keep a
   committed `.env.example` (copied to `.env` and `.env.local` respectively).
-- `apps/api/.env.development`: `PORT`, `CORS_ORIGINS`, `GOOGLE_APPLICATION_CREDENTIALS`,
+- `apps/api/.env.development`: `LOG_LEVEL`, `LOG_FORMAT` and `LOG_COLOR` (unset
+  on a deployed API, which logs JSON at `info`), `PORT`, `CORS_ORIGINS`, `GOOGLE_APPLICATION_CREDENTIALS`,
   `FIREBASE_PROJECT_ID`, `FIREBASE_AUTH_EMULATOR_HOST`. The server starts
   without Firebase credentials. Never set the emulator host on a deployed API:
   it makes the Admin SDK accept unsigned tokens.
