@@ -31,12 +31,13 @@ export const createRequestLoggingMiddleware = () => {
     await requestContext.run({ requestId: c.var.requestId, method, path }, async () => {
       const start = performance.now();
       await next();
-      const duration = `${Math.round(performance.now() - start)}ms`;
+      const duration = Math.round(performance.now() - start);
+      const speedColor = duration > 200 ? red : duration > 50 ? yellow : green;
 
       // Uptime checks and CORS preflights would drown out everything else.
       const level = path === '/health' || method === 'OPTIONS' ? 'debug' : 'info';
       const code = c.var.errorCode ? [c.var.errorCode] : [];
-      logger[level](method, path, colorStatus(c.res.status), ...code, duration);
+      logger[level](method, path, colorStatus(c.res.status), ...code, speedColor(`${duration}ms`));
     });
   });
 };

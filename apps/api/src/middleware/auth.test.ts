@@ -4,6 +4,7 @@ import { Hono } from 'hono';
 import { authHeaders, VALID_TOKEN } from '../testing/auth.js';
 import { createAuthMiddleware, type AuthEnv } from './auth.js';
 import { onError } from '../errors.js';
+import { createRequestLoggingMiddleware } from './requestLogging.js';
 
 jest.mock('../firebase.js');
 
@@ -11,6 +12,7 @@ jest.mock('../firebase.js');
 function buildApp() {
   const app = new Hono<AuthEnv>();
   app.onError(onError);
+  app.use(createRequestLoggingMiddleware());
   // Never queried here, so it never opens a connection.
   app.use('*', createAuthMiddleware());
   app.get('/', (c) => c.json({ identity: c.var.identity }));
