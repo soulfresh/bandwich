@@ -37,12 +37,10 @@ describe('POST /v1/auth/login', () => {
   });
 
   it('should return a 500 if the `requireUser` middleware has not run yet.', async () => {
-    const consoleError = jest.spyOn(console, 'error').mockImplementation(() => {});
     const app = new OpenAPIHono<PrivateTransactionEnv>();
     app.onError(onError);
     registerLogin(app);
     const res = await app.request('/auth/login', loginRequest());
     expect(res.status).toBe(500);
-    consoleError.mockRestore();
   });
 });

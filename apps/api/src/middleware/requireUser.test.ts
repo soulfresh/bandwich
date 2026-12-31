@@ -52,13 +52,11 @@ function buildApp({
 
 describe('createRequireUserMiddleware', () => {
   it('should throw an error if the `auth` middleware has not run yet', async () => {
-    const consoleError = jest.spyOn(console, 'error').mockImplementation(() => {});
     const { app, handled } = buildApp({ withIdentity: false });
     const res = await app.request('/');
     expect(res.status).toBe(500);
     expect(handled).not.toHaveBeenCalled();
     expect(findUserId).not.toHaveBeenCalled();
-    consoleError.mockRestore();
   });
 
   it('should throw a 403 if the user is not found in the database.', async () => {

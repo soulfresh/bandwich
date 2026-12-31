@@ -3,6 +3,7 @@ import type { Pool } from 'pg';
 import { getUserIdForAuthId } from '@bandwich/db';
 import type { UsersId } from '@bandwich/types';
 import { ApiHttpError } from '../errors.js';
+import { logger } from '../logger.js';
 import type { AuthEnv } from './auth.js';
 
 export interface UserIdentity {
@@ -28,7 +29,7 @@ export const createRequireUserMiddleware = (pool: Pool) => {
     const id = await getUserIdForAuthId(pool, authId);
 
     if (id === null) {
-      console.log(`No user with authId ${authId} in the database`);
+      logger.info('No user in the database with authId', authId);
       throw new ApiHttpError(403, 'account_not_found', 'Account not found');
     }
 
