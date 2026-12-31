@@ -206,6 +206,51 @@ describe('JSON output', () => {
   });
 });
 
+test('JSON output keeps every error in a call', () => {
+  const second = Object.assign(new Error('second'), { code: 'E2', detail: 'Secret Song' });
+  build({ format: 'json' }).error(new Error('first'), 'then', second, new Error('third'));
+  expect(json()).toEqual([
+    expect.objectContaining({
+      message: 'first then second third',
+      error: expect.objectContaining({ message: 'first' }),
+      errors: [
+        {
+          name: 'Error',
+          message: 'second',
+          code: 'E2',
+          stack: expect.any(String),
+          omitted: ['detail'],
+        },
+        expect.objectContaining({ message: 'third' }),
+      ],
+    }),
+  ]);
+});
+
+test.each(['pretty', 'json'] as const)('one bad value does not lose a %s line', (format) => {
+  const error = Object.defineProperty(new Error('lost'), 'message', {
+    get() {
+      throw new Error('no');
+    },
+  });
+  const badErrors = Object.assign(new AggregateError([], 'both failed'), { errors: 7 });
+  const map = new Map([[Object.create(null), 1]]);
+  const context = () => ({ requestId: 'r1', odd: { toString: 1, valueOf: 1 } });
+
+  build({ format, context }).error('before', error, badErrors, map, 'after');
+  expect(lines).toHaveLength(1);
+  expect(lines[0]?.text).toMatch(/before.*\[Threw\].*both failed.*\[Unprintable\].*after/s);
+  expect(lines[0]?.text).toContain('r1');
+});
+
+test('does not throw when the failure itself has no text', () => {
+  const context = () => {
+    throw Object.create(null);
+  };
+  expect(() => build({ context }).info('hello')).not.toThrow();
+  expect(lines[0]?.text).toContain('Could not write a log line');
+});
+
 test.each(['pretty', 'json'] as const)('%s output never throws', (format) => {
   const circular: Record<string, unknown> = { big: 1n };
   circular.self = circular;

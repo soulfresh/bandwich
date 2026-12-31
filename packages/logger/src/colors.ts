@@ -1,3 +1,5 @@
+import { safeString } from './text.js';
+
 const CODES = {
   red: 31,
   green: 32,
@@ -41,12 +43,12 @@ const BOLD_ON = '\x1b[1m';
 const BOLD_OFF = '\x1b[22m';
 const COLOR_OFF = '\x1b[39m';
 
-export const bold: Style = (value) => new StyledText(String(value), BOLD_ON, BOLD_OFF);
+export const bold: Style = (value) => new StyledText(safeString(value), BOLD_ON, BOLD_OFF);
 
 function color(name: ColorName): Style & { bold: Style } {
   const on = `\x1b[${CODES[name]}m`;
-  return Object.assign((value: unknown) => new StyledText(String(value), on, COLOR_OFF), {
-    bold: (value: unknown) => new StyledText(String(value), on + BOLD_ON, BOLD_OFF + COLOR_OFF),
+  return Object.assign((value: unknown) => new StyledText(safeString(value), on, COLOR_OFF), {
+    bold: (value: unknown) => new StyledText(safeString(value), on + BOLD_ON, BOLD_OFF + COLOR_OFF),
   });
 }
 

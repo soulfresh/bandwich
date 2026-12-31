@@ -1,5 +1,6 @@
 import { blue, gray, red, StyledText, yellow } from './colors.js';
 import { sanitize, type LoggedError } from './sanitize.js';
+import { safeString } from './text.js';
 
 const LEVELS = ['silent', 'error', 'warn', 'info', 'debug'] as const;
 
@@ -53,7 +54,7 @@ export function createLogger({ level, format, colors, context, inspect }: Logger
         write(method, values, sanitize(context?.() ?? {}) as Record<string, unknown>);
       } catch (error) {
         // Logging must never break the code that logs.
-        console.error('Could not write a log line:', String(error));
+        console.error('Could not write a log line:', safeString(error));
       }
     };
 
@@ -69,14 +70,18 @@ export function createLogger({ level, format, colors, context, inspect }: Logger
 
 /** One line of JSON for Cloud Logging. */
 const writeJson: Write = (method, values, context) => {
-  const error = values.find((value) => value instanceof Error);
+  const errors: LoggedError[] = [];
   const message = values
     .map((value) => {
-      if (value instanceof Error) return value.message;
       const safe = sanitize(value);
+      if (value instanceof Error && isLoggedError(safe)) {
+        errors.push(safe);
+        return safe.message;
+      }
       return typeof safe === 'object' && safe !== null ? JSON.stringify(safe) : String(safe);
     })
     .join(' ');
+  const [error, ...otherErrors] = errors;
 
   console.log(
     JSON.stringify({
@@ -84,7 +89,8 @@ const writeJson: Write = (method, values, context) => {
       message,
       time: new Date().toISOString(),
       ...context,
-      ...(error && { error: sanitize(error) }),
+      ...(error && { error }),
+      ...(otherErrors.length > 0 && { errors: otherErrors }),
     }),
   );
 };
@@ -93,14 +99,14 @@ const writeJson: Write = (method, values, context) => {
 function createPrettyWriter(colors: boolean, inspect?: (value: object) => string): Write {
   const render = (value: unknown): string | object => {
     if (value instanceof StyledText) return colors ? value.toAnsi() : value.text;
-    if (value instanceof Error) return renderError(sanitize(value) as LoggedError);
     const safe = sanitize(value);
+    if (value instanceof Error && isLoggedError(safe)) return renderError(safe);
     if (typeof safe !== 'object' || safe === null) return String(safe);
     return inspect ? inspect(safe) : safe;
   };
 
   return (method, values, context) => {
-    const details = Object.entries(context).map(([key, value]) => `${key}=${String(value)}`);
+    const details = Object.entries(context).map(([key, value]) => `${key}=${safeString(value)}`);
     const suffix = details.length > 0 ? [gray(details.join(' '))] : [];
     const time = gray(new Date().toTimeString().slice(0, 8));
     const label = LEVEL_COLOR[method].bold(method.toUpperCase());
