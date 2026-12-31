@@ -2,7 +2,7 @@ import { defineMiddleware } from 'hono/handler';
 import type { Pool, PoolClient } from 'pg';
 import { verifyIdToken } from '../firebase.js';
 import { ApiHttpError } from '../errors.js';
-import { isInvalidTokenError } from '../firebase-errors.js';
+import { hasUnreadablePayload, isInvalidTokenError } from '../firebase-errors.js';
 import { logger } from '../logger.js';
 
 export type Queryable = Pool | PoolClient;
@@ -43,6 +43,11 @@ export const createAuthMiddleware = () => {
       user = await verifyIdToken(token);
     } catch (error) {
       if (!isInvalidTokenError(error)) {
+        if (hasUnreadablePayload(token)) {
+          // The error is the parser's and may quote the payload, so it is not logged.
+          logger.info('Token rejected: its payload is not readable');
+          throw invalidToken();
+        }
         // `onError` logs the cause.
         throw new ApiHttpError(503, 'auth_unavailable', 'Sign-in is temporarily unavailable.', {
           cause: error,

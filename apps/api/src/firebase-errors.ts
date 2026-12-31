@@ -23,3 +23,20 @@ export function isInvalidTokenError(error: unknown): boolean {
   if (!code || !INVALID_TOKEN_CODES.includes(code)) return false;
   return !KEY_DOWNLOAD_FAILURES.some((start) => message.startsWith(start));
 }
+
+/**
+ * Whether `token` has three parts whose payload is not a JSON object. For such
+ * a token firebase-admin lets the parser's raw error escape (a `SyntaxError` or
+ * `TypeError` with no `code`), which `isInvalidTokenError` cannot tell from an
+ * outage. Call it only after `verifyIdToken` has rejected the token.
+ */
+export function hasUnreadablePayload(token: string): boolean {
+  const parts = token.split('.');
+  if (parts.length !== 3) return false;
+  try {
+    const payload: unknown = JSON.parse(Buffer.from(parts[1]!, 'base64url').toString('utf8'));
+    return typeof payload !== 'object' || payload === null || Array.isArray(payload);
+  } catch {
+    return true;
+  }
+}

@@ -82,6 +82,41 @@ describe('createAuthMiddleware', () => {
     expect(verifyIdToken).toHaveBeenCalledWith('not-a-token');
   });
 
+  it('logs one info line for a rejected token, without the token.', async () => {
+    const info = jest.spyOn(logger, 'info').mockImplementation(() => {});
+    const token = 'not-a-token';
+
+    await buildApp().request('/', { headers: authHeaders(token) });
+
+    expect(info).toHaveBeenCalledTimes(1);
+    expect(JSON.stringify(info.mock.calls)).not.toContain(token);
+    info.mockRestore();
+  });
+
+  it('returns a 401, not a 503, for a payload the SDK could not parse, and logs none of it.', async () => {
+    const info = jest.spyOn(logger, 'info').mockImplementation(() => {});
+    const error = jest.spyOn(logger, 'error').mockImplementation(() => {});
+    const payload = Buffer.from('SECRETPAYLOAD').toString('base64url');
+    const token = `eyJ0eXAiOiJKV1QifQ.${payload}.c2ln`;
+    jest
+      .mocked(verifyIdToken)
+      .mockRejectedValueOnce(
+        new SyntaxError('Unexpected token \'S\', "SECRETPAYLOAD" is not valid JSON'),
+      );
+
+    const res = await buildApp().request('/', { headers: authHeaders(token) });
+
+    expect(res.status).toBe(401);
+    expect(await res.json()).toEqual(errorWithCode('invalid_or_expired_token'));
+    expect(info).toHaveBeenCalledTimes(1);
+    expect(error).not.toHaveBeenCalled();
+    const logged = JSON.stringify([...info.mock.calls, ...error.mock.calls]);
+    expect(logged).not.toContain('SECRETPAYLOAD');
+    expect(logged).not.toContain(token);
+    info.mockRestore();
+    error.mockRestore();
+  });
+
   it('returns a 401 if the auth token verification does not return a uid.', async () => {
     jest.mocked(verifyIdToken).mockResolvedValueOnce(authTokenFactory.build({ uid: '' }));
 
