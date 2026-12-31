@@ -16,7 +16,8 @@
       "dependsOn": ["^build"]
     },
     "test": {
-      "dependsOn": ["^build"]
+      "dependsOn": ["^build"],
+      "env": ["CI", "LOG_LEVEL", "LOG_FORMAT", "LOG_COLOR"]
     },
     "build-storybook": {
       "dependsOn": ["^build"],

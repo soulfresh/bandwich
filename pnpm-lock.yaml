@@ -257,6 +257,9 @@ importers:
       '@bandwich/db':
         specifier: workspace:*
         version: link:../../packages/db
+      '@bandwich/logger':
+        specifier: workspace:*
+        version: link:../../packages/logger
       '@bandwich/types':
         specifier: workspace:*
         version: link:../../packages/types

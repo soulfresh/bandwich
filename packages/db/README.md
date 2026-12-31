@@ -112,7 +112,7 @@ to the file so the transaction-only rules apply.
     ./bw db seed      # insert generated data (same data every run; see Seeding)
     ./bw db reset     # wipe the data volume (roles bootstrap reruns), migrate from scratch, seed;
                       # --no-seed to leave it empty
-    ./bw dev api      # the above migrate, fill the auth emulator, then the API, client and db watchers
+    ./bw dev api      # the above migrate, fill the auth emulator, then the API and its watchers
     ./bw gen db migration <snake_case_name>   # new empty migration file
 
 Or by hand, from the repo root (`.env` is optional):
