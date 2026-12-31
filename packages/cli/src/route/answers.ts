@@ -40,6 +40,15 @@ export interface Route extends Answers {
   hasBody: boolean;
 }
 
+/** A route that is already there. */
+export interface Endpoint {
+  version: string;
+  method: string;
+  /** Without the version: `/bands/{bandId}`. */
+  path: string;
+  file: string;
+}
+
 const VERSION = /^v\d+$/;
 const FIXED_SEGMENT = /^[a-z][a-z0-9]*(-[a-z0-9]+)*$/;
 const CAMEL_CASE = /^[a-z][a-zA-Z0-9]*$/;
@@ -175,6 +184,31 @@ export function parseText(text: string, label: string): string {
   return trimmed;
 }
 
+const pathOf = (segments: Segment[]) =>
+  segments.map((s) => (s.kind === 'param' ? `/{${s.text}}` : `/${s.text}`)).join('');
+
+/**
+ * Refuse a second route for a method and URL, because only one of them would
+ * ever run. Parameters match whatever they are called.
+ */
+export function checkEndpoint(
+  endpoints: Endpoint[],
+  { version, method, segments }: Pick<Answers, 'version' | 'method' | 'segments'>,
+): void {
+  const shape = (path: string) => path.replace(/\{[^}]*\}/g, '{}');
+  const taken = endpoints.find(
+    (endpoint) =>
+      endpoint.version === version &&
+      endpoint.method.toLowerCase() === method &&
+      shape(endpoint.path) === shape(pathOf(segments)),
+  );
+  if (taken) {
+    throw new RouteError(
+      `There is already a route for ${method.toUpperCase()} /${version}${taken.path}, in ${taken.file}.`,
+    );
+  }
+}
+
 /** `taken` is every route and client method there is, in any version. */
 export function parseName(name: string, taken: string[], version: string): string {
   if (!CAMEL_CASE.test(name)) {
@@ -209,7 +243,7 @@ export function deriveRoute(answers: Answers): Route {
   const fileName = kebabCase(name);
   return {
     ...answers,
-    path: segments.map((s) => (s.kind === 'param' ? `/{${s.text}}` : `/${s.text}`)).join(''),
+    path: pathOf(segments),
     params: segments.filter((s) => s.kind === 'param').map((s) => s.text),
     folders: fixed.at(-1) === fileName ? fixed.slice(0, -1) : fixed,
     fileName,

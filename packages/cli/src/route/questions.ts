@@ -1,4 +1,5 @@
 import {
+  checkEndpoint,
   METHODS,
   parseAccess,
   parseMethod,
@@ -11,8 +12,9 @@ import {
   suggestName,
   versionChoices,
   type Answers,
+  type Endpoint,
 } from './answers.ts';
-import { PATH_HELP } from './help.ts';
+import { NAME_HELP, PATH_HELP } from './help.ts';
 import type { Prompts } from './prompts.ts';
 
 /** What was given on the command line, unchecked. */
@@ -32,6 +34,7 @@ export interface Existing {
   versions: string[];
   /** Every route and client method, in any version. */
   names: string[];
+  endpoints: Endpoint[];
 }
 
 /** Turn a parser that throws into the check a prompt runs on each answer. */
@@ -54,7 +57,7 @@ const given = <T>(text: string | undefined, parse: (text: string) => T): T | und
  */
 export async function collectAnswers(
   options: RouteOptions,
-  { versions, names }: Existing,
+  { versions, names, endpoints }: Existing,
   loadPrompts: (() => Promise<Prompts>) | undefined,
 ): Promise<Answers> {
   // First, because `public` stops the command whatever the other answers are.
@@ -64,6 +67,9 @@ export async function collectAnswers(
   let path = given(options.path, readPath);
   let version = path?.version ?? options.apiVersion;
   let method = given(options.method, parseMethod);
+  if (path && version && method) {
+    checkEndpoint(endpoints, { version, method, segments: path.segments });
+  }
   // The version only affects which other name an error suggests.
   const readName = (text: string) => parseName(text, names, version ?? 'v1');
   let name = given(options.name, readName);
@@ -117,6 +123,7 @@ export async function collectAnswers(
       choices: METHODS.map((m) => m.toUpperCase()).map((value) => ({ value, name: value })),
     }),
   );
+  checkEndpoint(endpoints, { version, method, segments: path.segments });
   access ??= parseAccess(
     await select({
       message: 'Who may call it',
@@ -127,7 +134,7 @@ export async function collectAnswers(
       ],
     }),
   );
-  name ??= await ask('Name, in camelCase', readName, suggestName(path.segments));
+  name ??= await ask(NAME_HELP, readName, suggestName(path.segments));
   if (method !== 'post') {
     status = parseStatus(String(status ?? 200), method);
   } else {

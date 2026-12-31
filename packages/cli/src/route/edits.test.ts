@@ -1,4 +1,11 @@
-import { addClientMethod, addExport, addToRouteList, clientMethods, routeNames } from './edits.ts';
+import {
+  addClientMethod,
+  addExport,
+  addToRouteList,
+  clientMethods,
+  routeEndpoints,
+  routeNames,
+} from './edits.ts';
 
 /** Compare code, not layout: Prettier runs on the result. */
 const code = (text: string | null) => text?.replace(/\s+/g, ' ').replace(/,? ([\])}])/g, ' $1');
@@ -157,4 +164,24 @@ test('routeNames lists the routes in both lists', () => {
   expect(
     routeNames('export const privateRoutes = [a] as const;\nexport const userRoutes = [b, c];'),
   ).toEqual(['a', 'b', 'c']);
+});
+
+describe('routeEndpoints', () => {
+  test('reads the method and path of a route, declared apart or inline', () => {
+    const source = `
+      const route = createRoute({ method: 'post', path: '/auth/login', tags: ['Auth'] });
+      export const a = defineUserRoute({ route: createRoute({ path: "/bands", method: "get" }) });`;
+    expect(routeEndpoints(source)).toEqual([
+      { method: 'post', path: '/auth/login' },
+      { method: 'get', path: '/bands' },
+    ]);
+  });
+
+  test('ignores comments, other calls and values it cannot read', () => {
+    const source = `
+      // createRoute({ method: 'post', path: '/comment' });
+      other({ method: 'post', path: '/other' });
+      createRoute({ method, path: '/variable' });`;
+    expect(routeEndpoints(source)).toEqual([]);
+  });
 });

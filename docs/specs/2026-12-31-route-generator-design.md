@@ -57,6 +57,10 @@ error that names the flag, so scripts never hang.
 | Name | `--name` | camelCase. Used for the exported route, the client method, the schema names and the file name. Must not already be a client method. |
 | Success status | `--status` | 200, or 201 for POST. Asked only for POST; 200 by default. |
 
+A second route for the same version, method and URL is an error that names the
+file of the first, because only one of them would ever run. Parameter names do
+not matter: `/bands/{id}` and `/bands/{bandId}` are the same URL.
+
 The name defaults to the last segment in camelCase (`auth/signup` gives
 `signup`) when the path has at least two fixed segments and ends in one.
 Otherwise there is no default, because `bands` alone does not say whether the

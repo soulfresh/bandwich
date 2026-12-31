@@ -3,7 +3,14 @@ import { dirname, join } from 'node:path';
 import { buildRoutesInvocation } from '../commands/generate.ts';
 import type { Invocation } from '../commands/run.ts';
 import { deriveRoute, RouteError, type Route } from './answers.ts';
-import { addClientMethod, addExport, addToRouteList, clientMethods, routeNames } from './edits.ts';
+import {
+  addClientMethod,
+  addExport,
+  addToRouteList,
+  clientMethods,
+  routeEndpoints,
+  routeNames,
+} from './edits.ts';
 import type { Prompts } from './prompts.ts';
 import { collectAnswers, type Existing, type RouteOptions } from './questions.ts';
 import { clientMethod, handlerFile, routeListsFile, schemaFile, testFile } from './templates.ts';
@@ -88,7 +95,13 @@ function findExisting(repoRoot: string, read: (file: string) => string | undefin
     .filter((entry) => entry.isDirectory() && /^v\d+$/.test(entry.name))
     .map((entry) => entry.name);
   const routes = versions.flatMap((v) => routeNames(read(`${ROUTES}/${v}/index.ts`) ?? ''));
-  return { versions, names: [...routes, ...clientMethods(read(CLIENT) ?? '')] };
+  const endpoints = versions.flatMap((version) =>
+    readdirSync(join(repoRoot, ROUTES, version), { recursive: true, encoding: 'utf8' })
+      .filter((file) => file.endsWith('.ts') && !file.endsWith('.test.ts'))
+      .map((file) => `${ROUTES}/${version}/${file}`)
+      .flatMap((file) => routeEndpoints(read(file) ?? '').map((e) => ({ ...e, version, file }))),
+  );
+  return { versions, endpoints, names: [...routes, ...clientMethods(read(CLIENT) ?? '')] };
 }
 
 /** Work out every new and changed file, without writing any. */

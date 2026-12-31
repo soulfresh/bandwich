@@ -163,6 +163,32 @@ export function clientMethods(source: string): string[] {
   return members.flatMap((m) => (m.name && ts.isIdentifier(m.name) ? [m.name.text] : []));
 }
 
+/** The method and path of every `createRoute({ ... })` in a file, where they are plain strings. */
+export function routeEndpoints(source: string): { method: string; path: string }[] {
+  const endpoints: { method: string; path: string }[] = [];
+  const visit = (node: ts.Node): void => {
+    if (
+      ts.isCallExpression(node) &&
+      ts.isIdentifier(node.expression) &&
+      node.expression.text === 'createRoute'
+    ) {
+      const config = node.arguments[0];
+      const text = (name: string) => {
+        if (!config || !ts.isObjectLiteralExpression(config)) return undefined;
+        const property = config.properties.filter(ts.isPropertyAssignment).find(hasName(name));
+        const value = property && unwrap(property.initializer);
+        return value && ts.isStringLiteralLike(value) ? value.text : undefined;
+      };
+      const method = text('method');
+      const path = text('path');
+      if (method !== undefined && path !== undefined) endpoints.push({ method, path });
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(parse(source));
+  return endpoints;
+}
+
 /** The names in both lists of a version's `index.ts`. */
 export function routeNames(source: string): string[] {
   const file = parse(source);

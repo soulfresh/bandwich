@@ -198,6 +198,15 @@ describe('when nothing may be written', () => {
     await unchanged(SIGNUP, /already.*signup/);
   });
 
+  test('another route has the method and URL, whatever its parameters are called', async () => {
+    const path = 'apps/api/src/routes/v1/bands/get-band.ts';
+    write(path, "const route = createRoute({ method: 'get', path: '/bands/{id}' });");
+    await unchanged(
+      { path: 'bands/{bandId}', apiVersion: 'v1', method: 'GET' },
+      /GET \/v1\/bands\/\{id\}.*routes\/v1\/bands\/get-band\.ts/,
+    );
+  });
+
   test('public is chosen, even if other answers are missing or wrong', async () => {
     await unchanged(
       { access: 'public', path: 'NOT//VALID' },
@@ -211,7 +220,36 @@ describe('when nothing may be written', () => {
   });
 });
 
+describe('a URL that is only partly taken', () => {
+  const taken = (method: string, path: string) =>
+    write(
+      'apps/api/src/routes/v1/auth/other.ts',
+      `const route = createRoute({ method: '${method}', path: '${path}' });`,
+    );
+
+  test.each([
+    ['another method', 'get', '/auth/signup', {}],
+    ['a parameter where this route has a fixed segment', 'post', '/auth/{action}', {}],
+    ['another version', 'post', '/auth/signup', { apiVersion: 'v2' }],
+  ])('is allowed: %s', async (_, method, path, over) => {
+    taken(method, path);
+    expect((await run({ ...SIGNUP, ...over })).exitCode).toBe(0);
+  });
+});
+
 describe('questions', () => {
+  test('stops as soon as the method makes the route a duplicate', async () => {
+    write(
+      'apps/api/src/routes/v1/auth/join.ts',
+      "const route = createRoute({ method: 'post', path: '/auth/signup' });",
+    );
+    const { prompts, asked } = answering('auth/signup', 'v1', 'S', 'D', 'POST');
+    const { exitCode, output } = await run({}, { prompts });
+    expect(exitCode).toBe(1);
+    expect(output).toContain('auth/join.ts');
+    expect(asked).toHaveLength(5);
+  });
+
   test('asks for everything that was not given, in order', async () => {
     const { prompts, asked } = answering(
       'auth/signup',
