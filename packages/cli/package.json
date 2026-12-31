@@ -11,7 +11,9 @@
     "test": "jest"
   },
   "dependencies": {
-    "commander": "catalog:"
+    "@inquirer/prompts": "^10.0.3",
+    "commander": "catalog:",
+    "typescript": "catalog:"
   },
   "devDependencies": {
     "@bandwich/config-eslint": "workspace:*",
@@ -20,7 +22,6 @@
     "@types/jest": "catalog:",
     "@types/node": "^26.1.1",
     "eslint": "catalog:",
-    "jest": "catalog:",
-    "typescript": "catalog:"
+    "jest": "catalog:"
   }
 }

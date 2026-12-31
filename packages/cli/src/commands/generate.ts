@@ -1,4 +1,6 @@
 import type { Command } from 'commander';
+import type { RouteOptions } from '../route/command.ts';
+import { PATH_HELP } from '../route/help.ts';
 import {
   dbmate,
   generateQueries,
@@ -71,7 +73,9 @@ Examples:
   ./bw gen db migration add_bands           same, short form
   ./bw gen types                            regenerate packages/types from the dev database
   ./bw gen queries                          regenerate the query functions in packages/db
-  ./bw gen routes                           update the route types packages/api-client reads`,
+  ./bw gen routes                           update the route types packages/api-client reads
+  ./bw gen api route                        new API route; asks for what it needs
+  ./bw gen api route auth/signup            same, with the path given`,
     );
 
   generate
@@ -89,6 +93,40 @@ Examples:
     .command('routes')
     .description('update the route types from apps/api and check packages/api-client against them')
     .action(() => runSteps([buildRoutesInvocation()], repoRoot));
+
+  const api = generate.command('api').description('generators for apps/api');
+
+  api
+    .command('route')
+    .description(
+      'create an API route with its schemas, test and client method; asks for anything not given',
+    )
+    .argument('[path]', PATH_HELP)
+    .option('--api-version <version>', 'an existing version (v1) or the next one')
+    .option('--summary <text>', 'short summary for the API docs')
+    .option('--description <text>', 'longer description for the API docs')
+    .option('--method <method>', 'POST, GET, PUT, PATCH or DELETE')
+    .option(
+      '--access <access>',
+      'who may call it: private (a valid token) or user (a valid token and a user in our database); public is not supported yet',
+    )
+    .option('--name <name>', 'camelCase name of the route and its client method')
+    .option('--status <status>', 'success status: 200, or 201 for POST')
+    .action(async (path: string | undefined, options: Omit<RouteOptions, 'path'>) => {
+      // Loaded here because the TypeScript API would slow down every command.
+      const { generateRoute } = await import('../route/command.ts');
+      const hasTerminal = process.stdin.isTTY && process.stdout.isTTY;
+      process.exitCode = await generateRoute({ ...options, path }, repoRoot, {
+        loadPrompts: hasTerminal
+          ? async () => (await import('../route/prompts.ts')).prompts
+          : undefined,
+        run: (step) => {
+          runSteps([step], repoRoot);
+          return Number(process.exitCode);
+        },
+        write: (text) => process.stderr.write(text),
+      });
+    });
 
   const db = generate.command('db').description('generators for packages/db');
 

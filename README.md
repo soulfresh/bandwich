@@ -28,6 +28,7 @@ only that value in a `.env.local` beside it.
     ./bw dev mobile   # Expo dev server (interactive); extra arguments go to `expo start`, e.g. --web
     pnpm dev:api      # API server + watchers for its packages and api-client, one terminal, Ctrl-C stops all
     ./bw gen routes   # update the route types api-client reads, after changing a route
+    ./bw gen api route   # create an API route with its schemas, test and client method; asks what it needs
     ./bw dev ui       # Storybook for packages/ui; extra arguments go to `storybook dev`
     pnpm lint
     pnpm typecheck

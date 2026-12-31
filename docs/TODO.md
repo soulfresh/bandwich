@@ -564,9 +564,11 @@ instance and Cloud Run service; production repeats the same setup.
 - **Firebase Auth and request identity.** Skipped here so the API-to-database flow can be seen whole first. The role layout in step 2 does not depend on it, but per-user RLS does. Open question carried forward: how a verified uid reaches PostgreSQL on a pooled connection.
 - **Hono RPC inside `@bandwich/api-client`** (decided 2026-12-30, built
   2026-12-31). The design is in `docs/specs/2026-12-31-api-rpc-design.md`.
-  - [ ] Write the signup route by hand in the new shape.
-  - [ ] Then a `./bw gen api route` generator: writes the route, its schemas and
-    its client method, adds it to the route list, and runs `./bw gen routes`.
+  - [x] `./bw gen api route` generator (2026-12-31): writes the route, its
+    schemas, test and client method, adds it to the route list, and runs
+    `./bw gen routes`. The design is in
+    `docs/specs/2026-12-31-route-generator-design.md`.
+  - [ ] Create the signup route with it, as its first real use.
   - Decide before the first app store release: how to require a minimum app
     version, and whether CI should check a committed `openapi.json` so that
     contract changes show up in review.

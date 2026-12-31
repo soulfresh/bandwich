@@ -23,12 +23,12 @@ export interface ApiClient {
   login(): Promise<LoginResponse>;
 }
 
-/** The body of a route's 200 response. */
-type OkBody<Res> = Res extends { status: 200; json(): Promise<infer Body> } ? Body : never;
+/** The body of a route's success response. */
+type OkBody<Res> = Res extends { status: 200 | 201; json(): Promise<infer Body> } ? Body : never;
 
 /**
  * Wait for a call and check its body, because an installed app can be older
- * than the API it calls. `schema` must match the route's 200 response.
+ * than the API it calls. `schema` must match the route's success response.
  */
 async function parse<Res extends Pick<Response, 'ok' | 'status' | 'text'>>(
   call: Promise<Res>,

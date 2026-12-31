@@ -134,6 +134,9 @@ boundaries in `CLAUDE.md` take precedence over anything here.
   `z.strictObject()` for a response. Removing, renaming or retyping a field,
   making it nullable, or adding an enum value breaks installed apps: expand and
   contract, as with migrations.
+- Add a route with `./bw gen api route`, which asks what it needs and writes the
+  handler, schemas, test and client method described below. Until it is
+  implemented the route answers 501. Public routes are not supported yet.
 - One file per route under `src/routes/`, in folders that mirror the URL
   (`POST /v1/auth/login` is `src/routes/v1/auth/login.ts`), with its test
   beside it. A route's `path` is the URL after its mount prefix (`/auth/login`,

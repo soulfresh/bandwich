@@ -1,7 +1,7 @@
 # API route generator
 
 **Date:** 2026-12-31
-**Status:** Approved on 2026-12-31, not built yet
+**Status:** Approved and built on 2026-12-31
 
 ## Purpose
 
@@ -42,19 +42,20 @@ reference example: `apps/api/src/routes/v1/auth/login.ts`,
 ./bw gen api route [path] [options]
 ```
 
-Anything not given is asked for. Without a terminal, a missing answer is an
+Anything not given is asked for, in the order below. The summary and description
+come before the method and access, because they help to choose both. Without a terminal, a missing answer is an
 error that names the flag, so scripts never hang.
 
 | Question | Flag | Rules |
 | --- | --- | --- |
 | Path | `[path]` | Such as `auth/signup` or `bands/{bandId}`. Leading and trailing slashes are ignored. Fixed segments are kebab-case, parameters are camelCase. May start with a version, see below. |
 | Version | `--api-version` | Select: the existing `v<n>` folders in `apps/api/src/routes`, newest first, then "New version (v<n+1>)". Not asked if the path has one. |
+| Summary | `--summary` | Required. |
+| Description | `--description` | Required. |
 | Method | `--method` | Select: POST, GET, PUT, PATCH, DELETE. |
 | Who may call it | `--access` | Select with no default: `public` (anyone; not supported yet, see below), `private` (a valid token) or `user` (a valid token and a user in our database). |
 | Name | `--name` | camelCase. Used for the exported route, the client method, the schema names and the file name. Must not already be a client method. |
 | Success status | `--status` | 200, or 201 for POST. Asked only for POST; 200 by default. |
-| Summary | `--summary` | Required. |
-| Description | `--description` | Required. |
 
 The name defaults to the last segment in camelCase (`auth/signup` gives
 `signup`) when the path has at least two fixed segments and ends in one.
@@ -154,8 +155,10 @@ descriptions where it has them:
 
 **`apps/api/src/routes/v1/auth/signup.test.ts`**, through `createApp()`:
 
-- A request without a token gets a 401. This also proves that the route is
-  listed.
+- The route is in `/openapi.json`, which proves that it is listed. (Corrected
+  while building: the 401 below does not prove it, because the auth middleware
+  answers 401 for every path under `/v1`, listed or not.)
+- A request without a token gets a 401.
 - `test.failing`: a request with a valid token gets the success status. Its body
   is typed (`const body: SignupRequest = {}`), so adding a required field to
   the schema makes `typecheck` point at the test.

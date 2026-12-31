@@ -4,13 +4,10 @@ import { onError } from '../../../errors.js';
 import { mount } from '../../../define-route.js';
 import type { PrivateTransactionEnv } from '../../../middleware/privateTransaction.js';
 import { authHeaders } from '../../../testing/auth.js';
-import { fakePool } from '../../../testing/fake-pool.js';
+import { fakePoolWithUser, TEST_USER_ID } from '../../../testing/fake-pool.js';
 import { login } from './login.js';
 
 jest.mock('../../../firebase.js');
-
-const FIND_USER = 'SELECT id FROM users WHERE auth_id = $1';
-const userId = '0199d1f2-7c3a-7b1e-8f00-1234567890ab';
 
 function loginRequest(token?: string) {
   return {
@@ -22,14 +19,14 @@ function loginRequest(token?: string) {
 
 /** The real app, so these also cover how the auth and user middleware are wired. */
 function buildApp() {
-  return createApp(fakePool({ [FIND_USER]: { command: 'SELECT', rows: [{ id: userId }] } }).pool);
+  return createApp(fakePoolWithUser().pool);
 }
 
 describe('POST /v1/auth/login', () => {
   it('should return 200 and the user id if a valid token is provided.', async () => {
     const res = await buildApp().request('/v1/auth/login', loginRequest());
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ userId });
+    expect(await res.json()).toEqual({ userId: TEST_USER_ID });
   });
 
   it('should return 401 if an invalid token is provided.', async () => {
