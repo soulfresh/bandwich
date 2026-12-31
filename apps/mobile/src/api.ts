@@ -1,10 +1,13 @@
 import { createApiClient } from '@bandwich/api-client';
 import { getIdToken } from '@/services/auth';
 import { apiClientLogger } from '@/services/logging';
-import { green, red, yellow } from '@bandwich/logger';
+import { cyan, green, red, yellow } from '@bandwich/logger';
 
 const SLOW = 1_000;
 const MEDIUM = 500;
+
+const requestStatusColor = (status: number) =>
+  status >= 500 ? red : status >= 400 ? yellow : status >= 300 ? cyan : green;
 
 /** `fetch`, with a log line per request. Leaves out the query string, headers and bodies. */
 const loggedFetch: typeof fetch = async (input, init) => {
@@ -22,8 +25,11 @@ const loggedFetch: typeof fetch = async (input, init) => {
     const response = await fetch(input, init);
     // The API logs the same ID, so its lines for this request can be found.
     const requestId = response.headers.get('X-Request-Id');
-    const { d, color } = duration();
-    apiClientLogger.debug(...request, color(response.status), color(`${d}ms`), { requestId });
+    const { d, color: durationColor } = duration();
+    const statusColor = requestStatusColor(response.status);
+    apiClientLogger.debug(...request, statusColor(response.status), durationColor(`${d}ms`), {
+      requestId,
+    });
     return response;
   } catch (error) {
     const { d, color } = duration();
