@@ -5,8 +5,11 @@ import {
   ErrorEnvelopeSchema,
   HealthResponseSchema,
   LoginResponseSchema,
+  SignupResponseSchema,
   type HealthResponse,
   type LoginResponse,
+  type SignupRequest,
+  type SignupResponse,
 } from '@bandwich/api-schemas';
 import { ApiError } from './errors.js';
 
@@ -21,6 +24,7 @@ export interface ApiClient {
   health(): Promise<HealthResponse>;
   /** Exchange the token from `getToken` for the caller's user id. */
   login(): Promise<LoginResponse>;
+  signup(body: SignupRequest): Promise<SignupResponse>;
 }
 
 /** The body of a route's success response. */
@@ -77,5 +81,6 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
   return {
     health: () => parse(client.health.$get(), HealthResponseSchema),
     login: () => parse(client.v1.auth.login.$post({ json: {} }), LoginResponseSchema),
+    signup: (body) => parse(client.v1.auth.signup.$post({ json: body }), SignupResponseSchema),
   };
 }
