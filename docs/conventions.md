@@ -145,8 +145,9 @@ boundaries in `CLAUDE.md` take precedence over anything here.
   test beside it. Define it with `defineMiddleware<Env>()` from
   `hono/handler` (`createMiddleware` is deprecated in Hono 5) and export the
   `Env` type and any value types it sets, such as `AuthEnv` and `Identity`.
-- `createApp()` also wires request IDs, the request log, CORS, the error handler, `/openapi.json`, and
-  Swagger UI at `/docs`. `src/index.ts` only listens.
+- `createApp()` also wires request IDs, the request log, CORS, the error
+  handler, `/openapi.json`, and Swagger UI at `/docs`. `src/index.ts` only
+  listens.
 - All non-2xx responses use the error envelope
   `{ error: { code, message } }`. Throw `ApiHttpError(status, code, message)`
   from handlers; validation failures become `bad_request` via `defaultHook`.
@@ -156,8 +157,9 @@ boundaries in `CLAUDE.md` take precedence over anything here.
   schema-invalid responses, and envelope errors.
 - Hono 5 is ESM-only. The Jest preset transforms `hono` and `@hono/*`.
 - `pnpm dev:api` builds the API's workspace dependencies once, then runs
-  `tsc --watch` for the client, `packages/logger` and `packages/db` beside the API's `tsx watch`.
-  Editing any of them restarts the server. Ctrl-C stops both.
+  `tsc --watch` for the client, `packages/logger` and `packages/db` beside the
+  API's `tsx watch`. Editing any of them restarts the server. Ctrl-C stops
+  both.
 - Handlers call an agreed data-access interface and nothing else. If the
   interface does not exist, stop and ask; see `.claude/skills/db-boundary`.
 
@@ -198,10 +200,11 @@ boundaries in `CLAUDE.md` take precedence over anything here.
 - The repo root and `packages/ui` hold only optional overrides, so they keep a
   committed `.env.example` (copied to `.env` and `.env.local` respectively).
 - `apps/api/.env.development`: `LOG_LEVEL`, `LOG_FORMAT` and `LOG_COLOR` (unset
-  on a deployed API, which logs JSON at `info`), `PORT`, `CORS_ORIGINS`, `GOOGLE_APPLICATION_CREDENTIALS`,
-  `FIREBASE_PROJECT_ID`, `FIREBASE_AUTH_EMULATOR_HOST`. The server starts
-  without Firebase credentials. Never set the emulator host on a deployed API:
-  it makes the Admin SDK accept unsigned tokens.
+  on a deployed API, which logs JSON at `info`), `PORT`, `CORS_ORIGINS`,
+  `GOOGLE_APPLICATION_CREDENTIALS`, `FIREBASE_PROJECT_ID`,
+  `FIREBASE_AUTH_EMULATOR_HOST`. The server starts without Firebase
+  credentials. Never set the emulator host on a deployed API: it makes the
+  Admin SDK accept unsigned tokens.
 - Local auth is the Firebase Auth emulator, the `firebase-auth` Compose
   service (project `demo-bandwich`, API on 9099, UI on
   http://127.0.0.1:4000). `./bw dev api`, `./bw db seed` and `./bw db reset`

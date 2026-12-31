@@ -1,3 +1,4 @@
+import { logger } from './logger.js';
 import { createShutdown } from './shutdown.js';
 
 const setup = () => {
@@ -61,6 +62,17 @@ describe('createShutdown', () => {
     await jest.advanceTimersByTimeAsync(1);
     expect(exit).toHaveBeenCalledWith(1);
     expect(pool.end).not.toHaveBeenCalled();
+  });
+
+  test('logs a forced exit before it exits, or the line would be lost', async () => {
+    const error = jest.spyOn(logger, 'error').mockImplementation(() => {});
+    const { exit, shutdown } = setup();
+    void shutdown('SIGTERM');
+    await jest.advanceTimersByTimeAsync(8000);
+
+    expect(error.mock.calls).toEqual([[expect.stringContaining('forcing exit')]]);
+    expect(exit).toHaveBeenCalledTimes(1);
+    expect(error.mock.invocationCallOrder[0]).toBeLessThan(exit.mock.invocationCallOrder[0]!);
   });
 
   test('still ends the pool and reports failure when the server fails to close', async () => {
