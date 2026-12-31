@@ -2,6 +2,7 @@ import { act, fireEvent, renderRouter, screen } from 'expo-router/testing-librar
 import { ApiError } from '@bandwich/api-client';
 import { api } from '@/api';
 import * as auth from '@/auth';
+import { logger } from '@/logger';
 import RootLayout from '../../app/_layout';
 import HomeScreen from './home';
 import SignInScreen from './sign-in';
@@ -87,7 +88,7 @@ test('a Firebase user without an account is told so', async () => {
 });
 
 test('any other failure asks the user to try again', async () => {
-  const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+  const warn = jest.spyOn(logger, 'warn').mockImplementation(() => {});
   login.mockRejectedValue(new TypeError('Failed to fetch'));
   await renderApp();
   await fireEvent.press(await google());

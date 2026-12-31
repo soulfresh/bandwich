@@ -321,6 +321,9 @@ importers:
       '@bandwich/api-client':
         specifier: workspace:*
         version: link:../../packages/api-client
+      '@bandwich/logger':
+        specifier: workspace:*
+        version: link:../../packages/logger
       '@bandwich/ui':
         specifier: workspace:*
         version: link:../../packages/ui

@@ -9,6 +9,7 @@ import {
   signOut as authSignOut,
   type Provider,
 } from '@/auth';
+import { logger } from '@/logger';
 
 type SessionState =
   | { status: 'loading' }
@@ -27,7 +28,7 @@ function errorMessage(error: unknown): string | undefined {
   if (error instanceof ApiError && error.code === 'account_not_found') {
     return 'No Bandwich account for this user.';
   }
-  console.warn('[auth] sign-in failed', error);
+  logger.warn('Sign-in failed', error);
   return 'Could not sign in. Try again.';
 }
 
