@@ -51,7 +51,8 @@ boundaries in `CLAUDE.md` take precedence over anything here.
 | `apps/mobile` | Expo SDK 58 app for iOS, Android, and static web |
 | `apps/api` | Hono 5 API on Node, deployed to Cloud Run |
 | `packages/ui` | Shared React Native components (React Native Reusables + NativeWind) and Storybook |
-| `packages/api-client` | Zod schemas and typed fetch client; the single API contract |
+| `packages/api-schemas` | Zod schemas for every request and response; the single API contract |
+| `packages/api-client` | Typed client for the app, built on Hono's `hc`. Imports only types from `apps/api` |
 | `packages/logger` | `createLogger` and colour helpers (`red`, `blue.bold`) for the API and the app. No dependencies and no Node-only imports, so Metro can bundle it |
 | `packages/cli` | The `./bw` project CLI (Commander); `./bw --help` lists the tasks |
 | `packages/db` | Database layer. Human-owned; see `CLAUDE.md` and its README. Exports query functions that wrap PgTyped output. `src/generated` is committed, rewritten by `./bw db migrate` and `./bw gen queries`, and checked for drift by `./bw test db`; never import or export it outside the package |
@@ -121,26 +122,38 @@ boundaries in `CLAUDE.md` take precedence over anything here.
   Storybook is `@storybook/react-native-web-vite`; `global.css` is imported in
   `.storybook/preview.tsx`.
 
-## API (`apps/api`) and client (`packages/api-client`)
+## API (`apps/api`), schemas (`packages/api-schemas`) and client (`packages/api-client`)
 
-- Request and response shapes are Zod schemas in `packages/api-client`, defined
+- Request and response shapes are Zod schemas in `packages/api-schemas`, defined
   there first and imported by both the API and the client. The API never
-  declares a wire shape of its own.
+  declares a wire shape of its own. One file per route, at the same path as its
+  handler: `src/v1/auth/login.ts` has `LoginRequestSchema` and
+  `LoginResponseSchema`.
+- Installed apps outlive an API release, so responses must stay compatible. New
+  fields are safe, because `z.object()` ignores unknown ones; never use
+  `z.strictObject()` for a response. Removing, renaming or retyping a field,
+  making it nullable, or adding an enum value breaks installed apps: expand and
+  contract, as with migrations.
 - One file per route under `src/routes/`, in folders that mirror the URL
   (`POST /v1/auth/login` is `src/routes/v1/auth/login.ts`), with its test
-  beside it. Each exports a `register<Name>(app)` function that calls
-  `app.openapi(createRoute(...), handler)`. A route's `path` is the URL after
-  its mount prefix (`/auth/login`, not `/v1/auth/login`).
-- Two apps. Public routes (`/health`, `/openapi.json`, `/docs`) register on
-  the root app built by `createApp()` in `src/app.ts`. Routes that need a
-  caller identity register on the private app from `createPrivateApp()` in
-  `src/private-app.ts`, which attaches the auth middleware and is the only
-  place a `PrivateApp` is built; `register<Name>` takes `PrivateApp` so a
-  private route cannot be registered on the public app. The private app is
-  mounted at `/v1`, so the middleware never runs for public routes.
-- Register every route on the private app before `app.route('/v1', ...)`.
-  `route()` copies routes and their OpenAPI definitions when it is called;
-  anything registered afterwards is not served and not documented.
+  beside it. A route's `path` is the URL after its mount prefix (`/auth/login`,
+  not `/v1/auth/login`).
+- Each route file exports its route and handler together, through the function
+  in `src/define-route.ts` that says who may call it: `definePublicRoute`
+  (anyone), `definePrivateRoute` (a valid token) or `defineUserRoute` (a valid
+  token and a user in our database). Then add it to the matching list in
+  `src/routes/v1/index.ts`, or it is not served.
+- Lists are declared `as const`; without it the client loses their routes. They
+  are mounted in `createApp()` with `mount()`, never `app.openapiRoutes()`,
+  which would accept a user route on the public app.
+- The user app is mounted in the private app, and that at `/v1`, so the auth
+  middleware never runs for public routes such as `/health`, `/openapi.json`
+  and `/docs`. Mount routes on an app before passing it to `.route()`, which
+  copies them; anything added afterwards is not served and not documented.
+- The client reads the API's compiled types. After changing a route, run
+  `./bw gen routes` to update them; a client call that no longer matches fails
+  there and in `./bw check`. Add a method to `createApiClient()`, and to its
+  `ApiClient` interface, for each route the app calls.
 - Middleware lives in `src/middleware/`, one file per middleware with its
   test beside it. Define it with `defineMiddleware<Env>()` from
   `hono/handler` (`createMiddleware` is deprecated in Hono 5) and export the

@@ -46,6 +46,18 @@ export function buildQueriesInvocations(options: { watch?: boolean }): Invocatio
   return [startPostgres(), options.watch ? generateQueries('--watch') : generateQueries()];
 }
 
+/**
+ * Map `bw generate routes` onto building the API client. Turbo first builds the
+ * API, whose compiled types tell the client which routes exist, so a call that
+ * no longer matches a route fails here.
+ */
+export function buildRoutesInvocation(): Invocation {
+  return {
+    command: 'pnpm',
+    args: ['turbo', 'run', 'build', '--filter=@bandwich/api-client', '--output-logs=errors-only'],
+  };
+}
+
 export function registerGenerate(program: Command, repoRoot: string): void {
   const generate = program
     .command('generate')
@@ -58,7 +70,8 @@ Examples:
   ./bw generate db migration create_users   new dbmate migration in packages/db/migrations
   ./bw gen db migration add_bands           same, short form
   ./bw gen types                            regenerate packages/types from the dev database
-  ./bw gen queries                          regenerate the query functions in packages/db`,
+  ./bw gen queries                          regenerate the query functions in packages/db
+  ./bw gen routes                           update the route types packages/api-client reads`,
     );
 
   generate
@@ -71,6 +84,11 @@ Examples:
     .description('regenerate typed functions from packages/db/src/queries/*.sql with PgTyped')
     .option('-w, --watch', 'keep running and regenerate when a .sql file changes')
     .action((options: { watch?: boolean }) => runSteps(buildQueriesInvocations(options), repoRoot));
+
+  generate
+    .command('routes')
+    .description('update the route types from apps/api and check packages/api-client against them')
+    .action(() => runSteps([buildRoutesInvocation()], repoRoot));
 
   const db = generate.command('db').description('generators for packages/db');
 

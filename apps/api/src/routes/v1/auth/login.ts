@@ -1,10 +1,10 @@
 import { createRoute } from '@hono/zod-openapi';
-import type { UserApp } from '../../../user-app.js';
+import { defineUserRoute } from '../../../define-route.js';
 import {
-  AuthSessionRequestSchema,
-  AuthSessionResponseSchema,
   ErrorEnvelopeSchema,
-} from '@bandwich/api-client';
+  LoginRequestSchema,
+  LoginResponseSchema,
+} from '@bandwich/api-schemas';
 
 const route = createRoute({
   method: 'post',
@@ -13,12 +13,12 @@ const route = createRoute({
   summary: 'Login a user.',
   description: "Given a Firebase auth token, retrieve the user's ID in our system.",
   request: {
-    body: { content: { 'application/json': { schema: AuthSessionRequestSchema } }, required: true },
+    body: { content: { 'application/json': { schema: LoginRequestSchema } }, required: true },
   },
   responses: {
     200: {
       description: 'Verified caller identity',
-      content: { 'application/json': { schema: AuthSessionResponseSchema } },
+      content: { 'application/json': { schema: LoginResponseSchema } },
     },
     401: {
       description: 'Invalid token',
@@ -39,12 +39,13 @@ const route = createRoute({
   },
 });
 
-export function registerLogin(app: UserApp) {
-  app.openapi(route, async (c) => {
+export const login = defineUserRoute({
+  route,
+  handler: async (c) => {
     // This will throw a 500 if the requireUser middleware hasn't run yet, which
     // is what we want.
     const userId = c.var.user.id;
 
     return c.json({ userId: userId }, 200);
-  });
-}
+  },
+});

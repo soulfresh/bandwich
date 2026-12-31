@@ -14,5 +14,3 @@ export function createPrivateApp(_client: Pool) {
   app.use('*', createAuthMiddleware());
   return app;
 }
-
-export type PrivateApp = ReturnType<typeof createPrivateApp>;

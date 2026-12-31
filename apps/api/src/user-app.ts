@@ -23,5 +23,3 @@ export function createUserApp(client: Pool) {
   app.use('*', createPrivateTransactionMiddleware(client));
   return app;
 }
-
-export type UserApp = ReturnType<typeof createUserApp>;

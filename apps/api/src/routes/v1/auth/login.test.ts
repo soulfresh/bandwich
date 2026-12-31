@@ -1,10 +1,11 @@
 import { OpenAPIHono } from '@hono/zod-openapi';
 import { createApp } from '../../../app.js';
 import { onError } from '../../../errors.js';
+import { mount } from '../../../define-route.js';
 import type { PrivateTransactionEnv } from '../../../middleware/privateTransaction.js';
 import { authHeaders } from '../../../testing/auth.js';
 import { fakePool } from '../../../testing/fake-pool.js';
-import { registerLogin } from './login.js';
+import { login } from './login.js';
 
 jest.mock('../../../firebase.js');
 
@@ -39,7 +40,7 @@ describe('POST /v1/auth/login', () => {
   it('should return a 500 if the `requireUser` middleware has not run yet.', async () => {
     const app = new OpenAPIHono<PrivateTransactionEnv>();
     app.onError(onError);
-    registerLogin(app);
+    mount(app, [login]);
     const res = await app.request('/auth/login', loginRequest());
     expect(res.status).toBe(500);
   });
