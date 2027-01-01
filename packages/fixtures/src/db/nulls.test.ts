@@ -1,6 +1,6 @@
 import { users, usersInitializer } from '@bandwich/types';
 import { nullCombinations, nullableKeys, randomNulls, type NullRates } from './nulls.js';
-import { seedFixtures } from './seed.js';
+import { seedFixtures } from '../seed.js';
 import { newUserFactory } from './users.js';
 
 /** A stand-in for a Kanel Zod object schema: `a` and `c` accept null, `b` does not. */

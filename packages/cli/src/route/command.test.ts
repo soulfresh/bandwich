@@ -16,6 +16,8 @@ import type { Prompts } from './prompts.ts';
 const LISTS = 'apps/api/src/routes/v1/index.ts';
 const CLIENT = 'packages/api-client/src/client.ts';
 const SCHEMAS = 'packages/api-schemas/src';
+const FACTORIES = 'packages/fixtures/src/api';
+const MOCKS = 'packages/fixtures/src/msw/mock-api.ts';
 
 const FILES = {
   'apps/api/src/app.ts': `import { privateRoutes, userRoutes } from './routes/v1/index.js';\n`,
@@ -40,6 +42,10 @@ export function createApiClient(): ApiClient {
   [`${SCHEMAS}/index.ts`]: `export * from './v1/index.js';\n`,
   [`${SCHEMAS}/v1/index.ts`]: `export * from './auth/index.js';\n`,
   [`${SCHEMAS}/v1/auth/index.ts`]: `export * from './login.js';\n`,
+  [`${FACTORIES}/index.ts`]: `export * from './v1/index.js';\n`,
+  [`${FACTORIES}/v1/index.ts`]: `export * from './auth/index.js';\n`,
+  [`${FACTORIES}/v1/auth/index.ts`]: `export * from './login.js';\n`,
+  [MOCKS]: `import { mockRoute } from './mock-route.js';\n\nexport const mockApi = {};\n`,
 };
 
 const SIGNUP: RouteOptions = {
@@ -130,6 +136,10 @@ describe('a route in an existing version', () => {
     expect(read(LISTS)).toMatch(/privateRoutes = \[signup\]/);
     expect(read(LISTS)).toContain("from './auth/signup.js'");
     expect(read(CLIENT)).toContain('signup(body: SignupRequest)');
+    expect(read(`${FACTORIES}/v1/auth/signup.ts`)).toContain('signupResponseFactory');
+    expect(read(`${FACTORIES}/v1/auth/index.ts`)).toContain("export * from './signup.js';");
+    expect(read(MOCKS)).toContain('signup: mockRoute(');
+    expect(read(MOCKS)).toContain("import { signupResponseFactory } from '../api/index.js';");
   });
 
   test('puts a user route in the user list', async () => {
@@ -138,26 +148,32 @@ describe('a route in an existing version', () => {
     expect(read(LISTS)).toMatch(/userRoutes = \[login,\s*signup\]/);
   });
 
-  test('exports every missing schema folder from the one above', async () => {
+  test.each([
+    ['schema', SCHEMAS],
+    ['factory', FACTORIES],
+  ])('exports every missing %s folder from the one above', async (_, folder) => {
     await run({ ...SIGNUP, path: 'bands/{bandId}/members', name: 'addMember' });
-    expect(read(`${SCHEMAS}/v1/index.ts`)).toContain("export * from './bands/index.js';");
-    expect(read(`${SCHEMAS}/v1/bands/index.ts`)).toBe("export * from './members/index.js';\n");
-    expect(read(`${SCHEMAS}/v1/bands/members/index.ts`)).toBe("export * from './add-member.js';\n");
+    expect(read(`${folder}/v1/index.ts`)).toContain("export * from './bands/index.js';");
+    expect(read(`${folder}/v1/bands/index.ts`)).toBe("export * from './members/index.js';\n");
+    expect(read(`${folder}/v1/bands/members/index.ts`)).toBe("export * from './add-member.js';\n");
   });
 
   test('fixes only its own files, each from its package, then updates the route types', async () => {
     const { steps } = await run(SIGNUP);
-    const [schemas, api, client, prettier, routes, ...rest] = steps;
+    const [schemas, api, fixtures, client, prettier, routes, ...rest] = steps;
     expect(rest).toEqual([]);
     expect(api).toBe(
       `pnpm -C apps/api exec eslint --fix ${['src/routes/v1/auth/signup.ts', 'src/routes/v1/auth/signup.test.ts', 'src/routes/v1/index.ts'].join(' ')}`,
     );
     expect(client).toBe('pnpm -C packages/api-client exec eslint --fix src/client.ts');
+    expect(fixtures).toBe(
+      'pnpm -C packages/fixtures exec eslint --fix src/api/v1/auth/signup.ts src/api/v1/auth/index.ts src/msw/mock-api.ts',
+    );
     expect(schemas).toBe(
       'pnpm -C packages/api-schemas exec eslint --fix src/v1/auth/signup.ts src/v1/auth/index.ts',
     );
     expect(prettier).toMatch(/^pnpm exec prettier --log-level=warn --write /);
-    expect(prettier!.split(' ').slice(5)).toHaveLength(6);
+    expect(prettier!.split(' ').slice(5)).toHaveLength(9);
     expect(routes).toMatch(/turbo run build --filter=@bandwich\/api-client/);
   });
 
@@ -168,8 +184,15 @@ describe('a route in an existing version', () => {
       `${SCHEMAS}/v1/auth/signup.ts`,
       'apps/api/src/routes/v1/auth/signup.ts',
       'apps/api/src/routes/v1/auth/signup.test.ts',
+      `${FACTORIES}/v1/auth/signup.ts`,
     ]);
-    expect(changed!.trim().split(/\s+/)).toEqual([`${SCHEMAS}/v1/auth/index.ts`, LISTS, CLIENT]);
+    expect(changed!.trim().split(/\s+/)).toEqual([
+      `${SCHEMAS}/v1/auth/index.ts`,
+      `${FACTORIES}/v1/auth/index.ts`,
+      LISTS,
+      CLIENT,
+      MOCKS,
+    ]);
   });
 });
 
@@ -186,6 +209,11 @@ describe('when nothing may be written', () => {
   test('a file it would create exists', async () => {
     write('apps/api/src/routes/v1/auth/signup.test.ts', '// mine');
     await unchanged(SIGNUP, /routes\/v1\/auth\/signup\.test\.ts/);
+  });
+
+  test('its factory exists', async () => {
+    write(`${FACTORIES}/v1/auth/signup.ts`, '// mine');
+    await unchanged(SIGNUP, /fixtures\/src\/api\/v1\/auth\/signup\.ts/);
   });
 
   test('the same route is generated again', async () => {
@@ -344,6 +372,17 @@ describe('when part of it fails', () => {
     expect(output).toContain('client.v1.auth.signup.$post');
   });
 
+  test('restructured mocks are left alone, and their lines are printed', async () => {
+    write(MOCKS, 'export {};\n');
+    const { exitCode, output } = await run(SIGNUP);
+    expect(exitCode).toBe(1);
+    expect(read(MOCKS)).toBe('export {};\n');
+    expect(read(CLIENT)).toContain('signup:');
+    expect(output).toContain(MOCKS);
+    expect(output).toContain("import { signupResponseFactory } from '../api/index.js';");
+    expect(output).toContain('signup: mockRoute(');
+  });
+
   test("a failing tool stops the steps, keeps the files and gives the tool's exit code", async () => {
     const { exitCode, output, steps } = await run(SIGNUP, { exitCodes: [0, 3] });
     expect(exitCode).toBe(3);
@@ -363,6 +402,13 @@ describe('a new version', () => {
     expect(lists).toMatch(/userRoutes = \[signup\] as const/);
     expect(read(`${SCHEMAS}/index.ts`)).toContain("export * from './v2/index.js';");
     expect(read(`${SCHEMAS}/v2/index.ts`)).toBe("export * from './auth/index.js';\n");
+  });
+
+  test('creates the factory and the mock, which do not need it mounted', async () => {
+    await run(options);
+    expect(read(`${FACTORIES}/index.ts`)).toContain("export * from './v2/index.js';");
+    expect(read(`${FACTORIES}/v2/auth/signup.ts`)).toContain('signupResponseFactory');
+    expect(read(MOCKS)).toContain("path: '/v2/auth/signup'");
   });
 
   test('leaves app.ts and the client alone, and says what to do by hand', async () => {

@@ -10,6 +10,10 @@
     ".": {
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
+    },
+    "./msw": {
+      "types": "./dist/msw/index.d.ts",
+      "default": "./dist/msw/index.js"
     }
   },
   "files": [
@@ -23,9 +27,12 @@
     "test": "jest"
   },
   "dependencies": {
+    "@bandwich/api-schemas": "workspace:*",
     "@bandwich/types": "workspace:*",
     "@faker-js/faker": "10.6.0",
-    "fishery": "2.4.0"
+    "fishery": "2.4.0",
+    "msw": "catalog:",
+    "zod": "catalog:"
   },
   "devDependencies": {
     "@bandwich/config-eslint": "workspace:*",

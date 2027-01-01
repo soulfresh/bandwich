@@ -37,17 +37,21 @@ function unwrap(node: ts.Expression): ts.Expression {
     : node;
 }
 
-/** The array that `const <name> = [...]` declares, with or without `as const`. */
-function findArray(file: ts.SourceFile, name: string): ts.ArrayLiteralExpression | undefined {
+/** The value that `const <name> = ...` declares, without `as const`. */
+function findConst(file: ts.SourceFile, name: string): ts.Expression | undefined {
   for (const statement of file.statements) {
     if (!ts.isVariableStatement(statement)) continue;
     for (const { name: declared, initializer } of statement.declarationList.declarations) {
       if (!ts.isIdentifier(declared) || declared.text !== name || !initializer) continue;
-      const value = unwrap(initializer);
-      return ts.isArrayLiteralExpression(value) ? value : undefined;
+      return unwrap(initializer);
     }
   }
   return undefined;
+}
+
+function findArray(file: ts.SourceFile, name: string): ts.ArrayLiteralExpression | undefined {
+  const value = findConst(file, name);
+  return value && ts.isArrayLiteralExpression(value) ? value : undefined;
 }
 
 const moduleOf = (node: ts.ImportDeclaration | ts.ExportDeclaration) =>
@@ -155,6 +159,27 @@ export function addClientMethod(source: string, method: ClientMethod): string | 
   for (const name of method.schemas) result = addImport(result, '@bandwich/api-schemas', name);
   for (const name of method.types) result = addImport(result, '@bandwich/api-schemas', name, true);
   return result;
+}
+
+export interface Mock {
+  name: string;
+  /** The response schema, to import from `@bandwich/api-schemas`. */
+  schema: string;
+  /** To import from `../api/index.js`. */
+  factory: string;
+  /** The property in `mockApi`, without a comma. */
+  entry: string;
+}
+
+/** Add an entry to the `mockApi` object, and its imports. */
+export function addMock(source: string, mock: Mock): string | null {
+  const mocks = findConst(parse(source), 'mockApi');
+  if (!mocks || !ts.isObjectLiteralExpression(mocks)) return null;
+  const added = mocks.properties.some(hasName(mock.name))
+    ? source
+    : appendToList(source, mocks.properties, mock.entry);
+  const withSchema = addImport(added, '@bandwich/api-schemas', mock.schema);
+  return addImport(withSchema, '../api/index.js', mock.factory);
 }
 
 /** The names in the `ApiClient` interface. */

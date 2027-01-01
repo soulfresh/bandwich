@@ -99,7 +99,7 @@ Examples:
   api
     .command('route')
     .description(
-      'create an API route with its schemas, test and client method; asks for anything not given',
+      'create an API route with its schemas, test, client method and mock; asks for anything not given',
     )
     .argument('[path]', PATH_HELP)
     .option('--api-version <version>', 'an existing version (v1) or the next one')

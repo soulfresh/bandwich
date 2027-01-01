@@ -15,6 +15,9 @@ reference example: `apps/api/src/routes/v1/auth/login.ts`,
 `packages/api-schemas/src/v1/auth/login.ts` and
 `packages/api-client/src/client.ts`.
 
+**Extended on 2026-12-31:** it also creates a response factory and a mock. See
+`docs/specs/2026-12-31-api-mocks-design.md`.
+
 ## Decisions
 
 - **Add to files, never rewrite them.** The route lists, schema indexes and

@@ -18,6 +18,7 @@ catalog:
   zod: ^4.6.7
   commander: ^15.1.0
   firebase-admin: ^14.6.0
+  msw: ^3.0.13
 
 allowBuilds:
   '@parcel/watcher': true

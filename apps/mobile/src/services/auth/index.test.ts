@@ -1,67 +1,43 @@
-import { signInWithPopup } from 'firebase/auth';
+import { getAuth, signInWithPopup } from 'firebase/auth';
+import { firebaseAuth } from '@/testing/firebase-auth';
 import { getFirebaseSession, getIdToken, isSignInCancelled, signInWithProvider } from './index';
-
-const mockAuth: { currentUser: null | object } = {
-  currentUser: null,
-};
-jest.mock('./firebase', () => ({ getFirebaseAuth: () => mockAuth }));
-jest.mock('firebase/auth', () => ({
-  GoogleAuthProvider: function () {
-    return { providerId: 'google.com' };
-  },
-  OAuthProvider: function (providerId: string) {
-    return { providerId };
-  },
-  signInWithPopup: jest.fn(),
-  signOut: jest.fn(),
-}));
-
-afterEach(() => {
-  mockAuth.currentUser = null;
-});
 
 test.each([
   ['google', 'google.com'],
   ['apple', 'apple.com'],
 ] as const)('%s opens a popup for %s', async (provider, providerId) => {
   await signInWithProvider(provider);
-  expect(signInWithPopup).toHaveBeenCalledWith(mockAuth, expect.objectContaining({ providerId }));
+  expect(signInWithPopup).toHaveBeenCalledWith(getAuth(), expect.objectContaining({ providerId }));
 });
 
 test('getIdToken is null when nobody is signed in', async () => {
+  firebaseAuth.signedOut();
   await expect(getIdToken()).resolves.toBeNull();
 });
 
 test("getIdToken returns the signed-in user's token", async () => {
-  mockAuth.currentUser = { getIdToken: async () => 'tok' };
-  await expect(getIdToken()).resolves.toBe('tok');
+  const user = firebaseAuth.signedIn();
+  await expect(getIdToken()).resolves.toBe(await user.getIdToken());
 });
 
 test('getFirebaseSession returns the user and claims without any credentials', async () => {
-  const claims = { sub: 'uid-1', email: 'ada@example.com' };
-  mockAuth.currentUser = {
-    toJSON: () => ({
-      uid: 'uid-1',
-      providerData: [{ providerId: 'google.com' }],
-      stsTokenManager: { accessToken: 'id-tok', refreshToken: 'refresh-tok' },
-      apiKey: 'key',
-    }),
-    getIdTokenResult: async () => ({
-      token: 'id-tok',
-      claims,
-      signInProvider: 'google.com',
-      expirationTime: 'later',
-    }),
-  };
-  await expect(getFirebaseSession()).resolves.toEqual({
-    user: { uid: 'uid-1', providerData: [{ providerId: 'google.com' }] },
-    claims,
+  const user = firebaseAuth.signedIn({ uid: 'uid-1', email: 'ada@example.com' });
+  const session = await getFirebaseSession();
+  expect(session).toMatchObject({
+    user: { uid: 'uid-1', email: 'ada@example.com' },
+    claims: { sub: 'uid-1', email: 'ada@example.com' },
     signInProvider: 'google.com',
-    expirationTime: 'later',
   });
+
+  const { stsTokenManager, apiKey } = user.toJSON();
+  const logged = JSON.stringify(session);
+  for (const secret of [stsTokenManager.accessToken, stsTokenManager.refreshToken, apiKey]) {
+    expect(logged).not.toContain(secret);
+  }
 });
 
 test('getFirebaseSession is null when nobody is signed in', async () => {
+  firebaseAuth.signedOut();
   await expect(getFirebaseSession()).resolves.toBeNull();
 });
 

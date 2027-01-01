@@ -1,6 +1,7 @@
 import {
   addClientMethod,
   addExport,
+  addMock,
   addToRouteList,
   clientMethods,
   routeEndpoints,
@@ -153,6 +154,46 @@ export function createApiClient(): ApiClient {
     ['returned object', 'return {\n    health', 'const x = {\n    health'],
   ])('finds nothing when the %s is gone', (_, from, to) => {
     expect(addClientMethod(CLIENT.replace(from, to), method)).toBeNull();
+  });
+});
+
+describe('addMock', () => {
+  const MOCKS = `import { LoginResponseSchema } from '@bandwich/api-schemas';
+import { loginResponseFactory } from '../api/index.js';
+import { mockRoute } from './mock-route.js';
+
+export const mockApi = {
+  login: mockRoute({ schema: LoginResponseSchema, factory: loginResponseFactory }),
+};
+`;
+  const mock = {
+    name: 'signup',
+    schema: 'SignupResponseSchema',
+    factory: 'signupResponseFactory',
+    entry: 'signup: mockRoute({ status: 201 })',
+  };
+
+  test('adds the imports and the entry', () => {
+    expect(code(addMock(MOCKS, mock))).toBe(
+      code(`import { LoginResponseSchema, SignupResponseSchema } from '@bandwich/api-schemas';
+import { loginResponseFactory, signupResponseFactory } from '../api/index.js';
+import { mockRoute } from './mock-route.js';
+
+export const mockApi = {
+  login: mockRoute({ schema: LoginResponseSchema, factory: loginResponseFactory }),
+  signup: mockRoute({ status: 201 }),
+};
+`),
+    );
+  });
+
+  test('changes nothing when the entry is already there', () => {
+    const once = addMock(MOCKS, mock)!;
+    expect(addMock(once, mock)).toBe(once);
+  });
+
+  test('finds nothing when mockApi is gone', () => {
+    expect(addMock(MOCKS.replace('mockApi', 'renamed'), mock)).toBeNull();
   });
 });
 
