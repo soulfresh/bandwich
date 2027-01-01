@@ -569,6 +569,11 @@ instance and Cloud Run service; production repeats the same setup.
     `./bw gen routes`. The design is in
     `docs/specs/2026-12-31-route-generator-design.md`.
   - [ ] Create the signup route with it, as its first real use.
+  - [x] API response factories and MSW mocks for mobile tests (2026-12-31), also
+    written by the generator. The design is in
+    `docs/specs/2026-12-31-api-mocks-design.md`.
+  - [ ] Later: run the app without a backend, using the same mocks, and use them
+    in Storybook when a story makes requests.
   - Decide before the first app store release: how to require a minimum app
     version, and whether CI should check a committed `openapi.json` so that
     contract changes show up in review.

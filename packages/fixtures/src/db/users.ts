@@ -2,7 +2,7 @@ import { faker } from '@faker-js/faker';
 import type { Users, UsersId, UsersInitializer } from '@bandwich/types';
 import { Factory } from 'fishery';
 import type { Profile } from './nulls.js';
-import { nextSequence } from './sequence.js';
+import { nextSequence } from '../sequence.js';
 
 /** Lower-case letters and digits only, so any name makes a valid email local part. */
 const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, '');

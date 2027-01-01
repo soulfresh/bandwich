@@ -6,6 +6,7 @@ import { deriveRoute, RouteError, type Route } from './answers.ts';
 import {
   addClientMethod,
   addExport,
+  addMock,
   addToRouteList,
   clientMethods,
   routeEndpoints,
@@ -13,7 +14,15 @@ import {
 } from './edits.ts';
 import type { Prompts } from './prompts.ts';
 import { collectAnswers, type Existing, type RouteOptions } from './questions.ts';
-import { clientMethod, handlerFile, routeListsFile, schemaFile, testFile } from './templates.ts';
+import {
+  clientMethod,
+  factoryFile,
+  handlerFile,
+  mockEntry,
+  routeListsFile,
+  schemaFile,
+  testFile,
+} from './templates.ts';
 
 export type { RouteOptions };
 
@@ -21,6 +30,8 @@ const ROUTES = 'apps/api/src/routes';
 const APP = 'apps/api/src/app.ts';
 const SCHEMAS = 'packages/api-schemas/src';
 const CLIENT = 'packages/api-client/src/client.ts';
+const FACTORIES = 'packages/fixtures/src/api';
+const MOCKS = 'packages/fixtures/src/msw/mock-api.ts';
 
 export interface RouteDependencies {
   /** Left out when there is no terminal to ask in. */
@@ -111,6 +122,7 @@ function planFiles(route: Route, read: (file: string) => string | undefined): Pl
     [`${SCHEMAS}/${folder}/${route.fileName}.ts`, schemaFile(route)],
     [`${ROUTES}/${folder}/${route.fileName}.ts`, handlerFile(route)],
     [`${ROUTES}/${folder}/${route.fileName}.test.ts`, testFile(route)],
+    [`${FACTORIES}/${folder}/${route.fileName}.ts`, factoryFile(route)],
   ]);
   const inTheWay = [...created.keys()].filter((file) => read(file) !== undefined);
   if (inTheWay.length) {
@@ -125,17 +137,19 @@ function planFiles(route: Route, read: (file: string) => string | undefined): Pl
     else if (after !== before) plan.changed.set(file, after);
   };
 
-  // Each schema folder's index exports the next one, down to the new file.
+  // Each folder's index exports the next one, down to the new file.
   const path = [route.version, ...route.folders];
-  for (let depth = 0; depth <= path.length; depth++) {
-    const file = [SCHEMAS, ...path.slice(0, depth), 'index.ts'].join('/');
-    const next = path[depth];
-    const before = read(file);
-    put(
-      file,
-      before,
-      addExport(before ?? '', next ? `./${next}/index.js` : `./${route.fileName}.js`),
-    );
+  for (const root of [SCHEMAS, FACTORIES]) {
+    for (let depth = 0; depth <= path.length; depth++) {
+      const file = [root, ...path.slice(0, depth), 'index.ts'].join('/');
+      const next = path[depth];
+      const before = read(file);
+      put(
+        file,
+        before,
+        addExport(before ?? '', next ? `./${next}/index.js` : `./${route.fileName}.js`),
+      );
+    }
   }
 
   const lists = `${ROUTES}/${route.version}/index.ts`;
@@ -168,6 +182,11 @@ function planFiles(route: Route, read: (file: string) => string | undefined): Pl
     if (after !== null) put(CLIENT, before, after);
     else plan.notFound.push(clientByHand(route));
   }
+
+  const mocksBefore = read(MOCKS);
+  const mocksAfter = mocksBefore === undefined ? null : addMock(mocksBefore, mockEntry(route));
+  if (mocksAfter !== null) put(MOCKS, mocksBefore, mocksAfter);
+  else plan.notFound.push(mockByHand(route));
   return plan;
 }
 
@@ -183,6 +202,23 @@ function clientByHand(route: Route): ManualEdit {
       },
       { where: 'In the ApiClient interface', lines: [signature] },
       { where: 'In the object createApiClient() returns', lines: [`${implementation},`] },
+    ],
+  };
+}
+
+function mockByHand(route: Route): ManualEdit {
+  const { schema, factory, entry } = mockEntry(route);
+  return {
+    file: MOCKS,
+    additions: [
+      {
+        where: 'With the imports',
+        lines: [
+          `import { ${schema} } from '@bandwich/api-schemas';`,
+          `import { ${factory} } from '../api/index.js';`,
+        ],
+      },
+      { where: 'In the mockApi object', lines: `${entry},`.split('\n') },
     ],
   };
 }
@@ -214,12 +250,13 @@ function byHand({ file, additions }: ManualEdit): string {
 
 /** What was done, and what is left to do. */
 function report(route: Route, plan: Plan, exitCode: number): string {
-  const [schema, handler, test] = plan.created.keys();
+  const [schema, handler, test, factory] = plan.created.keys();
   const sections = [`Created:\n${indent([...plan.created.keys()])}`];
   if (plan.changed.size) sections.push(`Changed:\n${indent([...plan.changed.keys()])}`);
 
   const steps = [
     `Fill in the schemas: ${schema}`,
+    `Fill in the mock response to match: ${factory}`,
     `Write the handler: ${handler}`,
     `Remove \`.failing\` once it works: ${test}`,
   ];

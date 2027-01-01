@@ -1,7 +1,7 @@
 import { faker } from '@faker-js/faker';
 import { Factory, type DeepPartial } from 'fishery';
 import type { AuthToken } from '@bandwich/types';
-import { personFields } from './users.js';
+import { personFields } from './db/users.js';
 
 /** Options that shape a token without being fields on it. */
 interface AuthTokenOptions {

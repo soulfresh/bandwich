@@ -1,7 +1,7 @@
 import { usersInitializer, users } from '@bandwich/types';
 import { nullableKeys } from './nulls.js';
 import { newUserFactory, userFactory, userProfile } from './users.js';
-import { seedFixtures } from './seed.js';
+import { seedFixtures } from '../seed.js';
 
 describe('newUserFactory', () => {
   test('builds a signed-up user with names, email and auth id', () => {

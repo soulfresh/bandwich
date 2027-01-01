@@ -1,5 +1,5 @@
 import type { Route } from './answers.ts';
-import type { ClientMethod } from './edits.ts';
+import type { ClientMethod, Mock } from './edits.ts';
 
 /**
  * The contents of the files a new route needs. ESLint and Prettier run on the
@@ -19,6 +19,8 @@ const names = ({ typeName }: Route) => ({
   params: `${typeName}Params`,
   response: `${typeName}Response`,
 });
+
+const factoryName = (route: Route) => `${route.name}ResponseFactory`;
 
 export function schemaFile(route: Route): string {
   const { request, params, response } = names(route);
@@ -158,6 +160,35 @@ export const privateRoutes = [] as const;
 /** Need a valid token and a user in our database. */
 export const userRoutes = [] as const;
 `;
+
+/** Empty, like the new schema: adding a required field there fails to compile here. */
+export function factoryFile(route: Route): string {
+  const { response } = names(route);
+  return `import type { ${response}Schema } from '@bandwich/api-schemas';
+import { Factory } from 'fishery';
+import type { z } from 'zod';
+
+export const ${factoryName(route)} = Factory.define<z.input<typeof ${response}Schema>>(() => ({}));
+`;
+}
+
+export function mockEntry(route: Route): Mock {
+  const schema = `${names(route).response}Schema`;
+  const factory = factoryName(route);
+  const path = `/${route.version}${route.path}`.replace(/\{(\w+)\}/g, ':$1');
+  return {
+    name: route.name,
+    schema,
+    factory,
+    entry: `${route.name}: mockRoute({
+  method: '${route.method}',
+  path: '${path}',
+  status: ${route.status},
+  schema: ${schema},
+  factory: ${factory},
+})`,
+  };
+}
 
 export function clientMethod(route: Route): ClientMethod {
   const { request, params, response } = names(route);

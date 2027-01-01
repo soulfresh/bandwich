@@ -1,14 +1,15 @@
 import { act, fireEvent, renderRouter, screen } from 'expo-router/testing-library';
-import { ApiError } from '@bandwich/api-client';
-import { api } from '@/api';
+import { mockApi } from '@bandwich/fixtures/msw';
 import * as auth from '@/services/auth';
+import { server } from '@/testing/api-server';
 import RootLayout from '../../app/_layout';
 import HomeScreen from './home';
 import SignInScreen from './sign-in';
 
 // The root layout imports it for Metro; Jest cannot parse CSS.
 jest.mock('../../global.css', () => ({}));
-// The two edges of the app: Firebase and the network.
+// TODO use shared Firebase mock
+// Firebase is mocked here; the API is mocked by src/testing/api-server.ts.
 jest.mock('@/services/auth', () => ({
   isSignInCancelled: jest.requireActual('@/services/auth').isSignInCancelled,
   isSignInSupported: jest.fn(),
@@ -16,11 +17,10 @@ jest.mock('@/services/auth', () => ({
   getFirebaseSession: jest.fn(),
   signInWithProvider: jest.fn(),
   signOut: jest.fn(),
+  getIdToken: async () => 'tok',
 }));
-jest.mock('@/api', () => ({ api: { login: jest.fn() } }));
 
 const mocked = jest.mocked(auth);
-const login = jest.mocked(api.login);
 const userId = '0199aaaa-0000-7000-8000-000000000001';
 
 const google = () => screen.findByRole('button', { name: /continue with google/i });
@@ -33,7 +33,7 @@ beforeEach(() => {
   mocked.getFirebaseSession.mockResolvedValue(null);
   mocked.signInWithProvider.mockResolvedValue(undefined);
   mocked.signOut.mockResolvedValue(undefined);
-  login.mockResolvedValue({ userId });
+  server.use(mockApi.login({ userId }));
 });
 
 test.each(['google', 'apple'] as const)(
@@ -76,20 +76,20 @@ test('closing the popup shows no error', async () => {
   mocked.signInWithProvider.mockRejectedValue({ code: 'auth/popup-closed-by-user' });
   await renderApp();
   await fireEvent.press(await google());
+  // The API would accept a login, which would leave this screen.
   expect(await google()).toBeEnabled();
   expect(screen.queryByRole('alert')).toBeNull();
-  expect(login).not.toHaveBeenCalled();
 });
 
 test('a Firebase user without an account is told so', async () => {
-  login.mockRejectedValue(new ApiError(403, 'account_not_found', 'Account not found'));
+  server.use(mockApi.login.error(403, 'account_not_found'));
   await renderApp();
   await fireEvent.press(await google());
   expect(await screen.findByText('No Bandwich account for this user.')).toBeTruthy();
 });
 
 test('any other failure asks the user to try again', async () => {
-  login.mockRejectedValue(new TypeError('Failed to fetch'));
+  server.use(mockApi.login.networkError());
   await renderApp();
   await fireEvent.press(await google());
   expect(await screen.findByText('Could not sign in. Try again.')).toBeTruthy();

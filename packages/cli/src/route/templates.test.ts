@@ -1,5 +1,12 @@
 import { deriveRoute, parsePath, type Answers } from './answers.ts';
-import { clientMethod, handlerFile, schemaFile, testFile } from './templates.ts';
+import {
+  clientMethod,
+  factoryFile,
+  handlerFile,
+  mockEntry,
+  schemaFile,
+  testFile,
+} from './templates.ts';
 
 function route(over: Partial<Answers> & { path?: string } = {}) {
   const { path = 'auth/signup', ...rest } = over;
@@ -153,5 +160,32 @@ describe('clientMethod', () => {
       implementation:
         "listMembers: () => parse(client.v1['band-members'].$get(), ListMembersResponseSchema)",
     });
+  });
+});
+
+test('factoryFile types the factory by what the response schema accepts', () => {
+  const text = factoryFile(route(getBand));
+  expect(text).toContain("import type { GetBandResponseSchema } from '@bandwich/api-schemas';");
+  expect(text).toContain(
+    'export const getBandResponseFactory = Factory.define<z.input<typeof GetBandResponseSchema>>',
+  );
+});
+
+describe('mockEntry', () => {
+  test('has the method, URL and success status of the route', () => {
+    const mock = mockEntry(route({ status: 201 }));
+    expect(mock).toMatchObject({
+      name: 'signup',
+      schema: 'SignupResponseSchema',
+      factory: 'signupResponseFactory',
+    });
+    expect(mock.entry).toMatch(/^signup: mockRoute\(\{/);
+    expect(mock.entry).toContain("method: 'post'");
+    expect(mock.entry).toContain("path: '/v1/auth/signup'");
+    expect(mock.entry).toContain('status: 201');
+  });
+
+  test('writes parameters as MSW does', () => {
+    expect(mockEntry(route(getBand)).entry).toContain("path: '/v1/bands/:bandId'");
   });
 });

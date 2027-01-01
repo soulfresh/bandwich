@@ -25,6 +25,7 @@
   "devDependencies": {
     "@bandwich/config-eslint": "workspace:*",
     "@bandwich/config-typescript": "workspace:*",
+    "@bandwich/fixtures": "workspace:*",
     "@testing-library/react-native": "^14.1.1",
     "@types/jest": "catalog:",
     "@types/react": "~19.3.0",
@@ -32,6 +33,7 @@
     "eslint-config-expo": "^58.0.4",
     "jest": "catalog:",
     "jest-expo": "~58.0.16",
+    "msw": "catalog:",
     "tailwindcss": "^3.4.19",
     "typescript": "catalog:"
   },
