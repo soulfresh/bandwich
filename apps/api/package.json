@@ -3,6 +3,11 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
+  "exports": {
+    "./app-type": {
+      "types": "./dist/app-type.d.ts"
+    }
+  },
   "scripts": {
     "dev": "tsx watch --env-file=.env.development --env-file-if-exists=.env.local src/index.ts",
     "build": "tsc -p tsconfig.build.json",
@@ -13,7 +18,7 @@
     "test": "jest"
   },
   "dependencies": {
-    "@bandwich/api-client": "workspace:*",
+    "@bandwich/api-schemas": "workspace:*",
     "@bandwich/db": "workspace:*",
     "@bandwich/logger": "workspace:*",
     "@bandwich/types": "workspace:*",

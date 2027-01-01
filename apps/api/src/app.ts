@@ -4,13 +4,14 @@ import { cors } from 'hono/cors';
 import { requestId } from 'hono/request-id';
 import { errorResponse, onError } from './errors.js';
 import { createRequestLoggingMiddleware } from './middleware/requestLogging.js';
-import { registerHealth } from './routes/health.js';
+import { mount } from './define-route.js';
+import { health } from './routes/health.js';
 import { createPrivateApp } from './private-app.js';
 import type { Pool } from 'pg';
 import { createUserApp } from './user-app.js';
-import { registerLogin } from './routes/v1/auth/index.js';
+import { privateRoutes, userRoutes } from './routes/v1/index.js';
 
-export function createApp(connection: Pool): OpenAPIHono {
+export function createApp(connection: Pool) {
   const app = new OpenAPIHono({
     defaultHook: (result, c) => {
       if (!result.success) {
@@ -34,26 +35,22 @@ export function createApp(connection: Pool): OpenAPIHono {
     .filter(Boolean);
   app.use('*', cors({ origin: origins.length ? origins : '*', exposeHeaders: ['X-Request-Id'] }));
 
-  // The Private app requires the user to be authenticated with Firebase but
-  // does not require that the user exists in our database.
-  const privateApp = createPrivateApp(connection);
-  // registerSignup(privateApp);
-
   // The User app requires that the user authenticated AND exists in our
   // database already.
-  const userApp = createUserApp(connection);
-  registerLogin(userApp);
-  privateApp.route('/', userApp);
+  const userApp = mount(createUserApp(connection), userRoutes);
 
-  app.route('/v1', privateApp);
+  // The Private app requires the user to be authenticated with Firebase but
+  // does not require that the user exists in our database.
+  const privateApp = mount(createPrivateApp(connection), privateRoutes).route('/', userApp);
+
+  // The same app as `app`, with a type that includes the routes.
+  const appWithRoutes = mount(app, [health]).route('/v1', privateApp);
 
   app.onError(onError);
   app.notFound((c) => errorResponse(c, 404, 'not_found', 'Not Found'));
 
-  registerHealth(app);
-
   app.doc('/openapi.json', { openapi: '3.0.0', info: { title: 'Bandwich API', version: '0.0.0' } });
   // Browsable docs for the document above.
   app.get('/docs', swaggerUI({ url: '/openapi.json' }));
-  return app;
+  return appWithRoutes;
 }

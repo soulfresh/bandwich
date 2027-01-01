@@ -1,4 +1,6 @@
 import type { Command } from 'commander';
+import type { RouteOptions } from '../route/command.ts';
+import { NAME_HELP, PATH_HELP } from '../route/help.ts';
 import {
   dbmate,
   generateQueries,
@@ -46,6 +48,18 @@ export function buildQueriesInvocations(options: { watch?: boolean }): Invocatio
   return [startPostgres(), options.watch ? generateQueries('--watch') : generateQueries()];
 }
 
+/**
+ * Map `bw generate routes` onto building the API client. Turbo first builds the
+ * API, whose compiled types tell the client which routes exist, so a call that
+ * no longer matches a route fails here.
+ */
+export function buildRoutesInvocation(): Invocation {
+  return {
+    command: 'pnpm',
+    args: ['turbo', 'run', 'build', '--filter=@bandwich/api-client', '--output-logs=errors-only'],
+  };
+}
+
 export function registerGenerate(program: Command, repoRoot: string): void {
   const generate = program
     .command('generate')
@@ -58,7 +72,10 @@ Examples:
   ./bw generate db migration create_users   new dbmate migration in packages/db/migrations
   ./bw gen db migration add_bands           same, short form
   ./bw gen types                            regenerate packages/types from the dev database
-  ./bw gen queries                          regenerate the query functions in packages/db`,
+  ./bw gen queries                          regenerate the query functions in packages/db
+  ./bw gen routes                           update the route types packages/api-client reads
+  ./bw gen api route                        new API route; asks for what it needs
+  ./bw gen api route auth/signup            same, with the path given`,
     );
 
   generate
@@ -71,6 +88,45 @@ Examples:
     .description('regenerate typed functions from packages/db/src/queries/*.sql with PgTyped')
     .option('-w, --watch', 'keep running and regenerate when a .sql file changes')
     .action((options: { watch?: boolean }) => runSteps(buildQueriesInvocations(options), repoRoot));
+
+  generate
+    .command('routes')
+    .description('update the route types from apps/api and check packages/api-client against them')
+    .action(() => runSteps([buildRoutesInvocation()], repoRoot));
+
+  const api = generate.command('api').description('generators for apps/api');
+
+  api
+    .command('route')
+    .description(
+      'create an API route with its schemas, test and client method; asks for anything not given',
+    )
+    .argument('[path]', PATH_HELP)
+    .option('--api-version <version>', 'an existing version (v1) or the next one')
+    .option('--summary <text>', 'short summary for the API docs')
+    .option('--description <text>', 'longer description for the API docs')
+    .option('--method <method>', 'POST, GET, PUT, PATCH or DELETE')
+    .option(
+      '--access <access>',
+      'who may call it: private (a valid token) or user (a valid token and a user in our database); public is not supported yet',
+    )
+    .option('--name <name>', NAME_HELP)
+    .option('--status <status>', 'success status: 200, or 201 for POST')
+    .action(async (path: string | undefined, options: Omit<RouteOptions, 'path'>) => {
+      // Loaded here because the TypeScript API would slow down every command.
+      const { generateRoute } = await import('../route/command.ts');
+      const hasTerminal = process.stdin.isTTY && process.stdout.isTTY;
+      process.exitCode = await generateRoute({ ...options, path }, repoRoot, {
+        loadPrompts: hasTerminal
+          ? async () => (await import('../route/prompts.ts')).prompts
+          : undefined,
+        run: (step) => {
+          runSteps([step], repoRoot);
+          return Number(process.exitCode);
+        },
+        write: (text) => process.stderr.write(text),
+      });
+    });
 
   const db = generate.command('db').description('generators for packages/db');
 

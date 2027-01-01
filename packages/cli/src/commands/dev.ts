@@ -141,7 +141,7 @@ Examples:
   ./bw dev all          everything; press w, i or a to open the app
   ./bw dev all --web    open the web app
 
-Lines from the API and its watchers start with [api], [client], [logger] or [db]. Quitting Expo (Ctrl-C) stops the API too.
+Lines from the API and its watchers start with [api], [schemas], [client], [logger] or [db]. Quitting Expo (Ctrl-C) stops the API too.
 PostgreSQL and the Auth emulator keep running.`,
     )
     .action(async (args: string[]) => {

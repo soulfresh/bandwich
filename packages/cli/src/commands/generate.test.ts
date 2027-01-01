@@ -1,6 +1,7 @@
 import {
   buildMigrationInvocation,
   buildQueriesInvocations,
+  buildRoutesInvocation,
   buildTypesInvocations,
 } from './generate.ts';
 
@@ -44,5 +45,14 @@ describe('buildQueriesInvocations', () => {
       START,
       { command: 'pnpm', args: ['--filter', '@bandwich/db', 'generate', '--watch'] },
     ]);
+  });
+});
+
+describe('buildRoutesInvocation', () => {
+  test('builds the API client, and through Turbo the API it takes its types from', () => {
+    expect(buildRoutesInvocation()).toEqual({
+      command: 'pnpm',
+      args: ['turbo', 'run', 'build', '--filter=@bandwich/api-client', '--output-logs=errors-only'],
+    });
   });
 });

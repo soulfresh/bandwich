@@ -323,7 +323,7 @@ Carried forward: recovery mechanics, the `transaction:false` rule, squawk.
   a grant or RLS change can change the types, and the drift check will show
   it.
 - [x] Generate `kanel-zod` schemas alongside the types (2026-12-18).
-- [ ] How the `kanel-zod` schemas relate to `packages/api-client`, which is
+- [ ] How the `kanel-zod` schemas relate to `packages/api-schemas`, which is
   currently the single API contract: the source of the API's Zod schemas, or
   a database-only artifact (for example, validating data before it reaches
   the database). Notes: they are cast to `z.Schema<T>` (Kanel's
@@ -562,31 +562,13 @@ instance and Cloud Run service; production repeats the same setup.
 ## Next milestones
 
 - **Firebase Auth and request identity.** Skipped here so the API-to-database flow can be seen whole first. The role layout in step 2 does not depend on it, but per-user RLS does. Open question carried forward: how a verified uid reaches PostgreSQL on a pooled connection.
-- **Hono RPC inside `@bandwich/api-client`** (decided 2026-12-30). Keep the
-  package, but replace its hand-written calls with a thin wrapper around Hono's
-  typed client (`hc`). Do it after the API verifies tokens and before there are
-  many more routes.
-  - Why: the shared Zod schemas already catch changes to response shapes, but
-    the URL, the method and which schema belongs to which call are written by
-    hand, so renaming a route still compiles and fails with a 404.
-  - Keep validating responses at runtime. Type checking only covers an app and
-    an API built together, not an installed app calling a newer API.
-  - The app's type checking will depend on the API's code, not only on its
-    contract. Accepted: one repo, TypeScript only.
-  - [ ] Move the Zod schemas to a package of their own. The API imports them
-    and `api-client` will import the API's types, which would be circular.
-  - [ ] Chain the routes so their types build up: each `register<Name>` returns
-    the app, and `createApp()` combines them. `hc` sees `unknown` today.
-  - [ ] Import the API in `api-client` with `import type` only, so no server
-    code reaches the app.
-  - [ ] Make the wrapper require a schema that matches the route's response
-    type, and keep turning error envelopes into `ApiError`. RPC types do not
-    include errors thrown through `onError`.
-  - [ ] Write down the rules for backward-compatible responses. New fields are
-    safe, because `z.object()` ignores unknown ones; never use
-    `z.strictObject()` for a response. Removing, renaming or retyping a field,
-    making it nullable, or adding an enum value breaks installed apps, so
-    expand and contract as with migrations.
+- **Hono RPC inside `@bandwich/api-client`** (decided 2026-12-30, built
+  2026-12-31). The design is in `docs/specs/2026-12-31-api-rpc-design.md`.
+  - [x] `./bw gen api route` generator (2026-12-31): writes the route, its
+    schemas, test and client method, adds it to the route list, and runs
+    `./bw gen routes`. The design is in
+    `docs/specs/2026-12-31-route-generator-design.md`.
+  - [ ] Create the signup route with it, as its first real use.
   - Decide before the first app store release: how to require a minimum app
     version, and whether CI should check a committed `openapi.json` so that
     contract changes show up in review.
@@ -656,7 +638,7 @@ Project-wide items not tied to the database slice above, kept here so they are
 not lost.
 
 - Frontend: TanStack Query with a persisted cache as the server-state layer (covers "local first" for now); per-environment config via Expo public env vars.
-- API: shared TypeScript types vs OpenAPI codegen for the contract (currently Zod schemas in `packages/api-client`); CORS allowlist for the web origin.
+- API: shared TypeScript types vs OpenAPI codegen for the contract (currently Zod schemas in `packages/api-schemas`); CORS allowlist for the web origin.
 - Secrets: Secret Manager vs Cloud Run env config; the local credential flow.
 - Media pipeline: signed URL upload and delivery; background processing (Cloud Run Jobs vs Cloud Tasks).
 - Deep link association files served from the web domain.

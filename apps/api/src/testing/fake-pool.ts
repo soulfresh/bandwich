@@ -42,3 +42,12 @@ export function fakePool(replies: Record<string, FakeReply> = {}) {
     release,
   };
 }
+
+const FIND_USER = 'SELECT id FROM users WHERE auth_id = $1';
+
+/** The caller that `fakePoolWithUser()` finds. */
+export const TEST_USER_ID = '0199d1f2-7c3a-7b1e-8f00-1234567890ab';
+
+/** A `fakePool` in which the caller exists, so that user routes let them in. */
+export const fakePoolWithUser = (replies: Record<string, FakeReply> = {}) =>
+  fakePool({ [FIND_USER]: { command: 'SELECT', rows: [{ id: TEST_USER_ID }] }, ...replies });

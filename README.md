@@ -5,7 +5,8 @@ Band management app. Monorepo managed with pnpm and Turborepo.
 - `apps/mobile` – Expo app (iOS, Android, static web)
 - `apps/api` – Hono API on Node
 - `packages/ui` – shared React Native components and Storybook
-- `packages/api-client` – Zod schemas and typed API client
+- `packages/api-schemas` – Zod schemas for API requests and responses
+- `packages/api-client` – typed API client
 - `packages/db` – database layer (human-owned, see CLAUDE.md)
 - `packages/config-*` – shared TypeScript, ESLint, and Jest configuration
 
@@ -25,7 +26,9 @@ only that value in a `.env.local` beside it.
     ./bw dev all      # the two commands below in one terminal; Ctrl-C stops both
     ./bw dev api      # PostgreSQL, Auth emulator, migrations, then the API
     ./bw dev mobile   # Expo dev server (interactive); extra arguments go to `expo start`, e.g. --web
-    pnpm dev:api      # api-client watcher + API server, one terminal, Ctrl-C stops both
+    pnpm dev:api      # API server + watchers for its packages and api-client, one terminal, Ctrl-C stops all
+    ./bw gen routes   # update the route types api-client reads, after changing a route
+    ./bw gen api route   # create an API route with its schemas, test and client method; asks what it needs
     ./bw dev ui       # Storybook for packages/ui; extra arguments go to `storybook dev`
     pnpm lint
     pnpm typecheck

@@ -76,6 +76,7 @@ describe('createApiClient', () => {
     const headers = new Headers(calls[0]?.init.headers);
     expect(headers.get('authorization')).toBe('Bearer T');
     expect(headers.get('content-type')).toBe('application/json');
+    expect(headers.get('accept')).toBe('application/json');
     expect(calls[0]?.init.method).toBe('POST');
   });
 

@@ -1,4 +1,4 @@
-import { ErrorEnvelopeSchema } from './schemas.js';
+import { ErrorEnvelopeSchema } from './errors.js';
 
 describe('schemas', () => {
   test('ErrorEnvelope has error.code and error.message', () => {

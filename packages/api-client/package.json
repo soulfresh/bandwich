@@ -23,9 +23,12 @@
     "test": "jest"
   },
   "dependencies": {
+    "@bandwich/api-schemas": "workspace:*",
+    "hono": "^5.0.0",
     "zod": "catalog:"
   },
   "devDependencies": {
+    "@bandwich/api": "workspace:*",
     "@bandwich/config-eslint": "workspace:*",
     "@bandwich/config-jest": "workspace:*",
     "@bandwich/config-typescript": "workspace:*",

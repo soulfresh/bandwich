@@ -1,7 +1,7 @@
 import type { Context } from 'hono';
 import { HTTPException } from 'hono/http-exception';
 import type { ContentfulStatusCode } from 'hono/utils/http-status';
-import type { ErrorEnvelope } from '@bandwich/api-client';
+import type { ErrorEnvelope } from '@bandwich/api-schemas';
 import { logger } from './logger.js';
 
 export class ApiHttpError extends HTTPException {

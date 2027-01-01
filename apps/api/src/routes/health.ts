@@ -1,5 +1,6 @@
-import { createRoute, type OpenAPIHono } from '@hono/zod-openapi';
-import { HealthResponseSchema } from '@bandwich/api-client';
+import { createRoute } from '@hono/zod-openapi';
+import { HealthResponseSchema } from '@bandwich/api-schemas';
+import { definePublicRoute } from '../define-route.js';
 
 const route = createRoute({
   method: 'get',
@@ -12,6 +13,7 @@ const route = createRoute({
   },
 });
 
-export function registerHealth(app: OpenAPIHono): void {
-  app.openapi(route, (c) => c.json({ status: 'ok' as const }, 200));
-}
+export const health = definePublicRoute({
+  route,
+  handler: (c) => c.json({ status: 'ok' as const }, 200),
+});
