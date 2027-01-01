@@ -2,6 +2,7 @@ import { generateKeyPairSync, sign, type KeyObject } from 'node:crypto';
 import type { ClientRequest, IncomingMessage, RequestOptions } from 'node:http';
 import https from 'node:https';
 import { PassThrough } from 'node:stream';
+import { authTokenFactory } from '@bandwich/fixtures';
 import { verifyIdToken } from './firebase.js';
 
 /**
@@ -20,20 +21,18 @@ const otherKeys = generateKeyPairSync('rsa', { modulusLength: 2048 });
 const encode = (part: object) => Buffer.from(JSON.stringify(part)).toString('base64url');
 
 /** A signed ID token that is valid for PROJECT_ID unless `claims` or `key` say otherwise. */
-function signToken(claims: object = {}, key: KeyObject = googleKeys.privateKey) {
-  const now = Math.floor(Date.now() / 1000);
+function signToken(
+  claims: Parameters<typeof authTokenFactory.build>[0] = {},
+  key: KeyObject = googleKeys.privateKey,
+) {
   const header = { alg: 'RS256', kid: KEY_ID, typ: 'JWT' };
-  const payload = {
+  const token = authTokenFactory.build({
     aud: PROJECT_ID,
     iss: `https://securetoken.google.com/${PROJECT_ID}`,
-    sub: 'auth-1',
-    email: 'a@example.com',
-    auth_time: now - 60,
-    iat: now - 60,
-    exp: now + 3600,
     ...claims,
-  };
-  const unsigned = `${encode(header)}.${encode(payload)}`;
+  });
+  // Google's tokens have no `uid`: the SDK sets it from `sub`. JSON drops undefined.
+  const unsigned = `${encode(header)}.${encode({ ...token, uid: undefined })}`;
   return `${unsigned}.${sign('RSA-SHA256', Buffer.from(unsigned), key).toString('base64url')}`;
 }
 
@@ -68,7 +67,7 @@ describe('verifyIdToken', () => {
   });
 
   it('should return the decoded token if it is valid for our project.', async () => {
-    const token = await verifyIdToken(signToken());
+    const token = await verifyIdToken(signToken({ uid: 'auth-1', email: 'a@example.com' }));
 
     expect(token).toMatchObject({ uid: 'auth-1', email: 'a@example.com', aud: PROJECT_ID });
   });
