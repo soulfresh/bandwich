@@ -89,6 +89,11 @@ boundaries in `CLAUDE.md` take precedence over anything here.
 - A request that no mock answers fails the test.
 - Add other setup that needs Jest's hooks as its own file in `src/testing`,
   imported by `jest.setup-after-env.ts`.
+- Mobile tests get a fake `firebase/auth` from `__mocks__/firebase/auth.ts`
+  without calling `jest.mock()`; do not mock `@/services/auth`. A user is signed
+  in before each test, and the platform is `web`, the only one where sign-in
+  works. Change who is signed in with `firebaseAuth.signedOut()` or
+  `firebaseAuth.signedIn({ email })` from `@/testing/firebase-auth`.
 - Each response has a factory in `packages/fixtures/src/api`, at the same path as
   its schema, and an entry in `src/msw/mock-api.ts`. Factories build what the API
   sends, so dates are strings. Choose their fields one by one; never spread a
